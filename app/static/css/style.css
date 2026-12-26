@@ -88,6 +88,216 @@ h1, h2, h3, h4, h5, h6, .fw-display {
 [data-theme="dark"] .modal-content { background-color: var(--qp-surface); border-color: var(--qp-border); color: var(--qp-text); }
 [data-theme="dark"] .qp-kpi-value { color: #f8fafc; }
 
+/* ---------- Luxury Landing Additions ---------- */
+.qp-serif-italic {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.qp-lux-body {
+  background: #050811;
+  color: #f1f5f9;
+}
+
+.qp-lux-nav {
+  background: rgba(5, 8, 17, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.qp-lux-nav .nav-link {
+  color: rgba(226, 232, 240, 0.72);
+  font-size: 0.86rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  padding: 0.45rem 1rem !important;
+  border-radius: 999px;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.qp-lux-nav .nav-link:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.qp-gold-text {
+  background: linear-gradient(120deg, #f7e7b4 0%, #d4af37 48%, #f3d98b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.qp-btn-gold {
+  background: linear-gradient(135deg, #f0d78c 0%, #d4af37 55%, #b89022 100%);
+  color: #090d16;
+  border: none;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 28px -8px rgba(212, 175, 55, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.qp-btn-gold:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  color: #050811;
+  box-shadow: 0 16px 36px -8px rgba(212, 175, 55, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.qp-btn-glass {
+  background: rgba(255, 255, 255, 0.05);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  font-weight: 600;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.qp-btn-glass:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(243, 217, 139, 0.45);
+  color: #fff;
+  transform: translateY(-2px);
+}
+
+.qp-lux-hero {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% -10%, rgba(79, 70, 229, 0.26), transparent 65%),
+    radial-gradient(ellipse 45% 45% at 88% 20%, rgba(212, 175, 55, 0.12), transparent 60%),
+    radial-gradient(ellipse 50% 45% at 12% 85%, rgba(37, 99, 235, 0.18), transparent 60%),
+    #050811;
+  color: #f8fafc;
+  position: relative;
+  overflow: hidden;
+}
+
+.qp-lux-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  color: #f3d98b;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.qp-lux-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.048) 0%, rgba(255, 255, 255, 0.018) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 22px;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.qp-lux-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(212, 175, 55, 0.36);
+  box-shadow: 0 26px 52px -18px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(212, 175, 55, 0.08);
+}
+
+.qp-lux-card.qp-spotlight::after {
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(212, 175, 55, 0.13),
+    transparent 62%
+  );
+}
+
+.qp-lux-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  background: rgba(212, 175, 55, 0.1);
+  border: 1px solid rgba(212, 175, 55, 0.22);
+  color: #f3d98b;
+  transition: transform 0.25s ease;
+}
+
+.qp-lux-card:hover .qp-lux-icon {
+  transform: scale(1.06);
+}
+
+.qp-lux-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+}
+
+.qp-lux-stat {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 1.15rem 1.2rem;
+  transition: border-color 0.25s ease, transform 0.25s ease;
+}
+
+.qp-lux-stat:hover {
+  border-color: rgba(212, 175, 55, 0.35);
+  transform: translateY(-2px);
+}
+
+.qp-lux-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #d4af37;
+}
+
+.qp-lux-metric-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 44px;
+}
+
+.qp-lux-metric-bar span {
+  flex: 1;
+  border-radius: 4px 4px 1px 1px;
+  background: linear-gradient(180deg, rgba(243, 217, 139, 0.85), rgba(79, 70, 229, 0.35));
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.qp-lux-card:hover .qp-lux-metric-bar span {
+  transform: scaleY(1.08);
+  transform-origin: bottom;
+}
+
+.qp-lux-portal-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #f3d98b;
+  text-decoration: none;
+  transition: gap 0.2s ease, color 0.2s ease;
+}
+
+.qp-lux-portal-link:hover {
+  gap: 10px;
+  color: #fff;
+}
+
+.qp-roman-num {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 2.2rem;
+  font-style: italic;
+  color: rgba(212, 175, 55, 0.85);
+  line-height: 1;
+}
+
 /* ---------- Landing Navbar ---------- */
 .qp-landing-nav {
   background: rgba(11, 17, 32, 0.72);
