@@ -1,0 +1,138 @@
+{% extends "app_shell.html" %}
+{% block title %}Knowledge Graph{% endblock %}
+{% block page_title %}Interactive Topic Knowledge Graph (NetworkX){% endblock %}
+{% block head_extra %}
+  <script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="qp-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <form method="get" class="d-flex align-items-center gap-2">
+    <label class="small fw-bold mb-0">Subject:</label>
+    <select name="subject_id" class="form-select form-select-sm" style="width:240px" onchange="this.form.submit()">
+      {% for s in subjects %}
+        <option value="{{ s.id }}" {% if selected_subject_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  <div class="d-flex flex-wrap gap-2 small">
+    <span class="badge" style="background:#10b981">Mastered (&ge;80%)</span>
+    <span class="badge" style="background:#3b82f6">Developing (60-79%)</span>
+    <span class="badge" style="background:#ef4444">Weak (&lt;60%)</span>
+    <span class="badge bg-secondary">Not Attempted</span>
+  </div>
+</div>
+
+{% if graph %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="qp-card p-3">
+      <div id="kgContainer" style="height:460px;width:100%;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;"></div>
+      <div id="nodeInspector" class="mt-3 p-3 rounded-3 bg-light small">
+        Click any topic node above to inspect its accuracy, prerequisites, and unlocked topics.
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="qp-card p-4 mb-4" style="background:linear-gradient(135deg,#eef2ff,#ffffff);border-color:#c7d2fe;">
+      <div class="small fw-bold text-uppercase text-primary mb-1"><i class="bi bi-compass-fill me-1"></i> Study Next</div>
+      {% if graph.recommended_next %}
+        <h5 class="fw-bold mb-1">{{ graph.recommended_next.name }}</h5>
+        <p class="small text-muted mb-2">{{ graph.recommended_next.reason }}</p>
+        <a href="{{ url_for('student.ai_tutor') }}" class="btn btn-sm btn-primary"><i class="bi bi-robot me-1"></i>Study with AI Tutor</a>
+      {% else %}
+        <p class="small text-muted mb-0">All topics in this subject are mastered!</p>
+      {% endif %}
+    </div>
+
+    <div class="qp-card p-4 mb-4">
+      <h6 class="fw-bold mb-2">Missing Foundations</h6>
+      {% if graph.missing_foundations %}
+        {% for mf in graph.missing_foundations %}
+        <div class="small border-bottom py-2">
+          <strong>{{ mf.topic_name }}</strong> needs:
+          {% for mp in mf.missing_prerequisites %}
+            <span class="badge badge-soft-danger ms-1">{{ mp.name }}</span>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="small text-muted mb-0">No missing prerequisite foundations detected.</p>
+      {% endif %}
+    </div>
+
+    <div class="qp-card p-4">
+      <h6 class="fw-bold mb-2">Misconception Insights</h6>
+      {% if misconceptions.confirmed_misconceptions %}
+        {% for m in misconceptions.confirmed_misconceptions %}
+        <div class="small p-2 rounded bg-danger-subtle text-danger-emphasis mb-2">
+          <strong>{{ m.topic_name }}</strong> ({{ m.wrong_count }} errors): {{ m.concept_label }}
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="small text-muted mb-0">{{ misconceptions.policy_note }}</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% else %}
+  <div class="qp-card p-5 text-center text-muted">No subjects or topic dependencies exist yet.</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if graph %}
+<script>
+const GRAPH = {{ graph | tojson }};
+const COLOR_MAP = {
+  mastered: { bg: '#10b981', border: '#047857', font: '#ffffff' },
+  developing: { bg: '#3b82f6', border: '#1d4ed8', font: '#ffffff' },
+  weak: { bg: '#ef4444', border: '#b91c1c', font: '#ffffff' },
+  not_attempted: { bg: '#64748b', border: '#334155', font: '#ffffff' }
+};
+
+const nodes = new vis.DataSet(GRAPH.nodes.map(n => {
+  const c = COLOR_MAP[n.status] || COLOR_MAP.not_attempted;
+  return {
+    id: n.id,
+    label: `${n.name}\n${n.attempts ? n.accuracy + '%' : 'New'}`,
+    level: n.level,
+    shape: 'box',
+    margin: 12,
+    borderWidth: n.has_missing_prereq ? 3 : 2,
+    color: { background: c.bg, border: n.has_missing_prereq ? '#f59e0b' : c.border },
+    font: { color: c.font, face: 'Inter, sans-serif', size: 13, bold: true },
+    shadow: true,
+    _meta: n
+  };
+}));
+
+const edges = new vis.DataSet(GRAPH.edges.map(e => ({
+  from: e.from,
+  to: e.to,
+  arrows: 'to',
+  width: 2,
+  color: { color: '#94a3b8', highlight: '#4f46e5' },
+  smooth: { type: 'cubicBezier', forceDirection: 'vertical', roundness: 0.35 }
+})));
+
+const network = new vis.Network(document.getElementById('kgContainer'), { nodes, edges }, {
+  layout: { hierarchical: { direction: 'UD', sortMethod: 'directed', levelSeparation: 95, nodeSpacing: 190 } },
+  physics: false,
+  interaction: { hover: true, zoomView: true, dragView: true }
+});
+
+network.on('selectNode', params => {
+  const n = nodes.get(params.nodes[0])._meta;
+  document.getElementById('nodeInspector').innerHTML = `
+    <div class="d-flex justify-content-between align-items-center mb-1">
+      <strong class="fs-6">${n.name}</strong>
+      <span class="badge bg-primary">${n.status.replace('_', ' ').toUpperCase()} — ${n.accuracy}% (${n.correct}/${n.attempts})</span>
+    </div>
+    <div class="text-muted mb-1">${n.description || ''}</div>
+    <div><strong>Prerequisites:</strong> ${n.prerequisites.length ? n.prerequisites.join(', ') : 'None (Foundational)'}</div>
+    <div><strong>Unlocks:</strong> ${n.unlocks.length ? n.unlocks.join(', ') : 'Capstone Topic'}</div>
+  `;
+});
+</script>
+{% endif %}
+{% endblock %}

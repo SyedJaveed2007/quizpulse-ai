@@ -1,0 +1,102 @@
+{% extends "app_shell.html" %}
+{% block title %}Subjects &amp; Knowledge Graph{% endblock %}
+{% block page_title %}Subjects, Topics &amp; Prerequisite Mapping{% endblock %}
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-4">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-book me-1 text-primary"></i> Add Subject</h6>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_subject">
+        <div class="mb-2"><label class="form-label small fw-semibold">Code</label><input name="code" class="form-control" placeholder="e.g. CS305" required></div>
+        <div class="mb-2"><label class="form-label small fw-semibold">Subject Name</label><input name="name" class="form-control" placeholder="e.g. Operating Systems" required></div>
+        <div class="mb-3"><label class="form-label small fw-semibold">Description</label><textarea name="description" class="form-control" rows="2"></textarea></div>
+        <button class="btn btn-primary w-100">Create Subject</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-tag me-1 text-indigo" style="color:#4f46e5"></i> Add Topic</h6>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_topic">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Subject</label>
+          <select name="subject_id" class="form-select" required>
+            {% for s in subjects %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="mb-2"><label class="form-label small fw-semibold">Topic Name</label><input name="name" class="form-control" required></div>
+        <div class="mb-2"><label class="form-label small fw-semibold">Sequence Level</label><input type="number" name="level_order" min="1" value="1" class="form-control"></div>
+        <div class="mb-3"><label class="form-label small fw-semibold">Description</label><input name="description" class="form-control"></div>
+        <button class="btn btn-primary w-100">Add Topic</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-diagram-3 me-1 text-success"></i> Link Prerequisite</h6>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_dependency">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Prerequisite Topic (Learn First)</label>
+          <select name="prerequisite_topic_id" class="form-select" required>
+            {% for t in topics %}<option value="{{ t.id }}">{{ t.subject.code }} — {{ t.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Unlocks Topic (Target)</label>
+          <select name="topic_id" class="form-select" required>
+            {% for t in topics %}<option value="{{ t.id }}">{{ t.subject.code }} — {{ t.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-success w-100 fw-semibold">Add Graph Edge</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="qp-card p-4">
+      <h6 class="fw-bold mb-3">Subjects &amp; Topics ({{ subjects|length }})</h6>
+      {% for s in subjects %}
+        <div class="mb-3 pb-3 border-bottom">
+          <div class="fw-bold">{{ s.code }} — {{ s.name }}</div>
+          <div class="d-flex flex-wrap gap-2 mt-2">
+            {% for t in s.topics.all() | sort(attribute='level_order') %}
+              <span class="badge badge-soft-info">{{ t.level_order }}. {{ t.name }}</span>
+            {% else %}
+              <span class="small text-muted">No topics yet</span>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="qp-card p-4">
+      <h6 class="fw-bold mb-3">Prerequisite Edges ({{ dependencies|length }})</h6>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Prerequisite</th><th></th><th>Target Topic</th></tr></thead>
+          <tbody>
+            {% for d in dependencies %}
+            <tr>
+              <td><span class="badge badge-soft-indigo">{{ d.prerequisite.name }}</span></td>
+              <td class="text-muted"><i class="bi bi-arrow-right"></i></td>
+              <td class="fw-semibold">{{ d.topic.name }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-muted small">No prerequisite links created yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

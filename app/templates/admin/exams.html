@@ -1,0 +1,45 @@
+{% extends "app_shell.html" %}
+{% block title %}Examinations{% endblock %}
+{% block page_title %}Examinations Management{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.create_exam') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Create Examination</a>
+{% endblock %}
+{% block content %}
+<div class="qp-card p-4">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Title</th><th>Subject</th><th>Mode</th><th>Duration</th><th>Marks</th><th>Attempts</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for q in quizzes %}
+        <tr>
+          <td class="fw-semibold">{{ q.title }}</td>
+          <td class="small">{{ q.subject.name }}</td>
+          <td>
+            {% if q.is_adaptive %}
+              <span class="badge badge-soft-indigo"><i class="bi bi-sliders me-1"></i>Adaptive</span>
+            {% else %}
+              <span class="badge badge-soft-info">Standard</span>
+            {% endif %}
+            {% if q.negative_marking_enabled %}
+              <span class="badge badge-soft-danger">-{{ q.negative_marks_per_wrong }}</span>
+            {% endif %}
+          </td>
+          <td class="small">{{ q.duration_minutes }} min</td>
+          <td class="small">{{ q.total_marks }}</td>
+          <td class="small">{{ q.results.count() }}</td>
+          <td><span class="badge {{ 'badge-soft-success' if q.status == 'published' else 'badge-soft-warning' }}">{{ q.status.title() }}</span></td>
+          <td class="text-end">
+            <form method="post" action="{{ url_for('admin.toggle_exam_status', quiz_id=q.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-secondary">{{ 'Close' if q.status == 'published' else 'Publish' }}</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No examinations created yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

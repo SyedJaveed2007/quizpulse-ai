@@ -1,0 +1,90 @@
+{% extends "app_shell.html" %}
+{% block title %}Result — {{ attempt.quiz.title }}{% endblock %}
+{% block page_title %}Examination Result &amp; Diagnostic Review{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('student.roadmap') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-signpost-split me-1"></i>Updated Roadmap</a>
+  <a href="{{ url_for('student.my_report_pdf') }}" class="btn btn-sm btn-primary"><i class="bi bi-file-pdf me-1"></i>PDF Report</a>
+{% endblock %}
+{% block content %}
+<div class="qp-card p-4 p-md-5 mb-4" style="background:linear-gradient(135deg,#0f172a,#312e81);color:#fff;">
+  <div class="row align-items-center g-3">
+    <div class="col-md-7">
+      <div class="badge bg-light text-dark mb-2">{{ attempt.quiz.subject.name }}</div>
+      <h3 class="fw-bold mb-1">{{ attempt.quiz.title }}</h3>
+      <div class="small opacity-75">Completed in {{ (result.time_taken_seconds // 60) }}m {{ result.time_taken_seconds % 60 }}s &bull; {{ 'Auto-submitted' if attempt.status == 'auto_submitted' else 'Submitted' }}</div>
+    </div>
+    <div class="col-md-5 text-md-end">
+      <div class="display-4 fw-bold">{{ result.percentage }}%</div>
+      <div>Score: <strong>{{ result.score }} / {{ result.max_score }}</strong> &bull;
+        <span class="badge {{ 'bg-success' if result.passed else 'bg-danger' }}">{{ 'PASSED' if result.passed else 'NEEDS REVIEW' }}</span>
+      </div>
+      {% if result.negative_deductions > 0 %}
+        <div class="small text-warning mt-1">Negative deductions: -{{ result.negative_deductions }}</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Stats & Confidence Quadrants -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Attempt Breakdown</h6>
+      <div class="row g-2 text-center">
+        <div class="col-4"><div class="p-3 rounded-3 bg-success-subtle text-success-emphasis"><div class="h3 fw-bold mb-0">{{ result.correct_count }}</div><div class="small">Correct</div></div></div>
+        <div class="col-4"><div class="p-3 rounded-3 bg-danger-subtle text-danger-emphasis"><div class="h3 fw-bold mb-0">{{ result.wrong_count }}</div><div class="small">Wrong</div></div></div>
+        <div class="col-4"><div class="p-3 rounded-3 bg-light"><div class="h3 fw-bold mb-0">{{ result.unanswered_count }}</div><div class="small">Skipped</div></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-2">Confidence vs Accuracy Analysis (Calibration: {{ conf_report.calibration_score }}%)</h6>
+      <div class="row g-2 text-center mb-2">
+        <div class="col-6 col-md-3"><div class="p-2 rounded bg-success-subtle text-success-emphasis"><div class="h4 fw-bold mb-0">{{ conf_report.counts.correct_confident }}</div><div style="font-size:0.7rem">Correct &amp; Confident</div></div></div>
+        <div class="col-6 col-md-3"><div class="p-2 rounded bg-info-subtle text-info-emphasis"><div class="h4 fw-bold mb-0">{{ conf_report.counts.correct_uncertain }}</div><div style="font-size:0.7rem">Correct &amp; Uncertain</div></div></div>
+        <div class="col-6 col-md-3"><div class="p-2 rounded bg-danger-subtle text-danger-emphasis"><div class="h4 fw-bold mb-0">{{ conf_report.counts.incorrect_confident }}</div><div style="font-size:0.7rem">Wrong &amp; Confident</div></div></div>
+        <div class="col-6 col-md-3"><div class="p-2 rounded bg-warning-subtle text-warning-emphasis"><div class="h4 fw-bold mb-0">{{ conf_report.counts.incorrect_uncertain }}</div><div style="font-size:0.7rem">Wrong &amp; Uncertain</div></div></div>
+      </div>
+      <div class="small text-muted">{{ conf_report.summary }}</div>
+    </div>
+  </div>
+</div>
+
+{% if adaptive_history %}
+<div class="qp-card p-4 mb-4">
+  <h6 class="fw-bold mb-3"><i class="bi bi-sliders text-primary me-1"></i> Adaptive Difficulty Path</h6>
+  <div class="d-flex flex-wrap gap-2">
+    {% for h in adaptive_history %}
+      <div class="border rounded-3 px-3 py-2 small {{ 'bg-success-subtle border-success' if h.is_correct else 'bg-danger-subtle border-danger' }}">
+        <strong>Q{{ h.step }}:</strong> {{ h.actual_difficulty.title() }} ({{ 'Right' if h.is_correct else 'Wrong' }}) &rarr; {{ h.next_difficulty.title() }}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Detailed Explanation Review -->
+<div class="qp-card p-4">
+  <h6 class="fw-bold mb-3">Answer Review &amp; Explanations</h6>
+  {% for a in answers %}
+  {% set q = a.question %}
+  {% set cf = confs.get(q.id) %}
+  <div class="border rounded-3 p-3 mb-3 {{ 'border-success bg-success-subtle bg-opacity-10' if a.is_correct else 'border-danger bg-danger-subtle bg-opacity-10' }}">
+    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+      <div>
+        <span class="badge {{ 'bg-success' if a.is_correct else 'bg-danger' }}">{{ 'Correct' if a.is_correct else 'Incorrect' }}</span>
+        <span class="badge badge-soft-indigo ms-1">{{ q.topic.name }}</span>
+        <span class="badge bg-light text-dark border ms-1">{{ q.difficulty.title() }}</span>
+        {% if cf %}<span class="badge bg-secondary ms-1">Confidence: {{ cf.confidence_level.title() }}</span>{% endif %}
+      </div>
+      <span class="small fw-semibold">{{ a.marks_awarded }} mark(s)</span>
+    </div>
+    <div class="fw-semibold mb-2">{{ q.question_text }}</div>
+    <div class="small mb-1"><strong>Your answer:</strong> {{ a.selected_option.option_text if a.selected_option else 'Not answered' }}</div>
+    <div class="small text-success mb-1"><strong>Correct answer:</strong> {{ q.correct_option.option_text if q.correct_option else '—' }}</div>
+    {% if q.explanation %}<div class="small text-secondary mt-2 pt-2 border-top"><strong>Explanation:</strong> {{ q.explanation }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

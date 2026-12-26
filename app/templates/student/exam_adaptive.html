@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Adaptive Exam — {{ quiz.title }}{% endblock %}
+{% block body %}
+<div class="qp-exam-shell">
+  <header class="qp-exam-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <div class="fw-bold"><i class="bi bi-sliders me-1"></i> {{ quiz.title }} <span class="badge bg-info text-dark ms-2">Adaptive Mode</span></div>
+      <div class="small opacity-75">Difficulty adapts automatically based on consecutive answers.</div>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+      <div class="qp-timer-pill" id="timerDisplay">--:--</div>
+      <form method="post" action="{{ url_for('student.submit_exam', attempt_id=attempt.id) }}" id="submitForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="auto_submitted" id="autoSubField" value="false">
+        <button type="submit" class="btn btn-sm btn-outline-light">End Early</button>
+      </form>
+    </div>
+  </header>
+
+  <div class="container py-5" style="max-width:820px;">
+    <div class="qp-card p-4 p-md-5">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <span class="badge badge-soft-indigo" id="stepLabel">Question {{ step_number }} of {{ total_steps }}</span>
+        <span class="badge {% if question.difficulty == 'easy' %}badge-soft-success{% elif question.difficulty == 'medium' %}badge-soft-warning{% else %}badge-soft-danger{% endif %}" id="diffBadge">
+          Level: {{ question.difficulty.title() }}
+        </span>
+      </div>
+      <div class="progress mb-4" style="height:6px;">
+        <div class="progress-bar" id="progBar" style="width:{{ (step_number / total_steps * 100)|int }}%;background:#4f46e5"></div>
+      </div>
+
+      <h5 class="fw-bold mb-4" id="qText">{{ question.question_text }}</h5>
+
+      <div class="mb-4 p-3 rounded-3 bg-light border">
+        <div class="small fw-semibold text-muted mb-2">Confidence before answering:</div>
+        <div class="d-flex flex-wrap gap-2" id="confWrap">
+          <button type="button" class="qp-conf-chip" data-lvl="low" onclick="selectConf('low')">Low</button>
+          <button type="button" class="qp-conf-chip active-medium" data-lvl="medium" onclick="selectConf('medium')">Medium</button>
+          <button type="button" class="qp-conf-chip" data-lvl="high" onclick="selectConf('high')">High</button>
+        </div>
+      </div>
+
+      <div id="optsWrap">
+        {% for o in options %}
+        <button type="button" class="qp-option-btn" data-oid="{{ o.id }}" onclick="selectOpt({{ o.id }}, this)">
+          <span class="badge bg-light text-dark border">{{ o.option_label }}</span>
+          <span>{{ o.option_text }}</span>
+        </button>
+        {% endfor %}
+      </div>
+
+      <div class="d-flex justify-content-end mt-4">
+        <button type="button" class="btn btn-primary px-4" id="nextBtn" onclick="submitAdaptive()" disabled>Confirm &amp; Next <i class="bi bi-arrow-right ms-1"></i></button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ATTEMPT_ID = {{ attempt.id }};
+let currentQid = {{ question.id }};
+let selectedOpt = null;
+let selectedConf = 'medium';
+let remaining = {{ remaining_seconds }};
+let qStart = Date.now();
+
+function selectConf(lvl) {
+  selectedConf = lvl;
+  document.querySelectorAll('#confWrap .qp-conf-chip').forEach(btn => {
+    btn.className = 'qp-conf-chip' + (btn.dataset.lvl === lvl ? ' active-' + lvl : '');
+  });
+}
+
+function selectOpt(oid, el) {
+  selectedOpt = oid;
+  document.querySelectorAll('#optsWrap .qp-option-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('nextBtn').disabled = false;
+}
+
+function submitAdaptive() {
+  if (!selectedOpt) return;
+  const btn = document.getElementById('nextBtn');
+  btn.disabled = true;
+  const spent = Math.max(0, Math.round((Date.now() - qStart) / 1000));
+  fetch(`/api/exam/${ATTEMPT_ID}/adaptive-answer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.QP_CSRF },
+    body: JSON.stringify({ question_id: currentQid, option_id: selectedOpt, confidence: selectedConf, time_spent: spent })
+  }).then(r => r.json()).then(data => {
+    if (data.finished) {
+      window.location.href = data.redirect;
+      return;
+    }
+    const q = data.question;
+    currentQid = q.id;
+    selectedOpt = null;
+    qStart = Date.now();
+    document.getElementById('qText').textContent = q.question_text;
+    document.getElementById('stepLabel').textContent = `Question ${data.step_number} of ${data.total_steps}`;
+    document.getElementById('progBar').style.width = `${Math.round(data.step_number / data.total_steps * 100)}%`;
+    const badge = document.getElementById('diffBadge');
+    badge.textContent = `Level: ${q.difficulty.charAt(0).toUpperCase() + q.difficulty.slice(1)}`;
+    badge.className = 'badge ' + (q.difficulty === 'easy' ? 'badge-soft-success' : q.difficulty === 'medium' ? 'badge-soft-warning' : 'badge-soft-danger');
+    selectConf('medium');
+    document.getElementById('optsWrap').innerHTML = q.options.map(o => `
+      <button type="button" class="qp-option-btn" onclick="selectOpt(${o.id}, this)">
+        <span class="badge bg-light text-dark border">${o.label}</span>
+        <span>${o.text}</span>
+      </button>
+    `).join('');
+  });
+}
+
+function tickTimer() {
+  const el = document.getElementById('timerDisplay');
+  const m = Math.floor(remaining / 60).toString().padStart(2, '0');
+  const s = (remaining % 60).toString().padStart(2, '0');
+  el.textContent = `${m}:${s}`;
+  el.classList.toggle('urgent', remaining <= 60);
+  if (remaining <= 0) {
+    document.getElementById('autoSubField').value = 'true';
+    document.getElementById('submitForm').submit();
+    return;
+  }
+  remaining--;
+}
+tickTimer();
+setInterval(tickTimer, 1000);
+</script>
+{% endblock %}

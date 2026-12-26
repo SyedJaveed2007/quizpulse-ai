@@ -1,0 +1,19 @@
+{% extends "app_shell.html" %}
+{% block title %}System Settings{% endblock %}
+{% block page_title %}System Configuration{% endblock %}
+{% block content %}
+<div class="qp-card p-4" style="max-width:760px;">
+  <h6 class="fw-bold mb-3">Platform Settings</h6>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for s in settings %}
+    <div class="mb-3">
+      <label class="form-label small fw-bold mb-1">{{ s.setting_key.replace('_', ' ').title() }}</label>
+      <input type="text" name="{{ s.setting_key }}" value="{{ s.setting_value }}" class="form-control">
+      {% if s.description %}<div class="form-text">{{ s.description }}</div>{% endif %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-primary px-4">Save Settings</button>
+  </form>
+</div>
+{% endblock %}

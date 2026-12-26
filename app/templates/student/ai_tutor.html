@@ -1,0 +1,103 @@
+{% extends "app_shell.html" %}
+{% block title %}Personal AI Tutor{% endblock %}
+{% block page_title %}Personal AI Tutor{% endblock %}
+{% block content %}
+{% if not llm_status.configured %}
+<div class="alert alert-warning border-0 shadow-sm small mb-4">
+  <i class="bi bi-info-circle-fill me-1"></i>
+  <strong>AI Tutor Offline:</strong> No <code>LLM_API_KEY</code> is configured in <code>.env</code>. You can still test the interface — it will display a graceful fallback message until an API key is added.
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="qp-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-sliders me-1 text-primary"></i> Tutor Focus</h6>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold">Subject</label>
+        <select id="tutorSubject" class="form-select">
+          {% for s in subjects %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold">Tutoring Mode</label>
+        <select id="tutorMode" class="form-select">
+          <option value="explain">Simple Explanation</option>
+          <option value="hint">Hint Only (Don't Reveal Answer)</option>
+          <option value="example">Worked Example &amp; Analogy</option>
+          <option value="why_wrong">Why Was My Answer Wrong?</option>
+          <option value="practice">Generate Practice Questions</option>
+        </select>
+      </div>
+      <div class="p-3 rounded-3 bg-light small">
+        <div class="fw-bold mb-1">Your Focus Weak Topics:</div>
+        {% if weak_topics %}
+          <div class="d-flex flex-wrap gap-1 mt-1">
+            {% for wt in weak_topics %}<span class="badge badge-soft-danger">{{ wt }}</span>{% endfor %}
+          </div>
+        {% else %}
+          <span class="text-muted">None identified yet — ask anything in your selected subject!</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="qp-card p-4">
+      <div id="chatBox" class="qp-chat-box mb-3">
+        <div class="qp-msg qp-msg-ai">Hi! I'm your QuizPulse AI Tutor. Pick a subject and tutoring mode, then ask for a simple explanation, a hint, a worked example, or extra practice questions.</div>
+      </div>
+      <form id="tutorForm" class="d-flex gap-2">
+        <input id="tutorInput" class="form-control" placeholder="Ask a concept question, paste a wrong answer, or request a hint..." required>
+        <button type="submit" id="sendBtn" class="btn btn-primary px-4"><i class="bi bi-send"></i></button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const chatBox = document.getElementById('chatBox');
+const form = document.getElementById('tutorForm');
+const input = document.getElementById('tutorInput');
+const history = [];
+
+function appendMsg(role, text) {
+  const div = document.createElement('div');
+  div.className = 'qp-msg ' + (role === 'user' ? 'qp-msg-user' : 'qp-msg-ai');
+  div.textContent = text;
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const msg = input.value.trim();
+  if (!msg) return;
+  appendMsg('user', msg);
+  history.push({ role: 'user', text: msg });
+  input.value = '';
+  const btn = document.getElementById('sendBtn');
+  btn.disabled = true;
+
+  fetch("{{ url_for('api.tutor_ask') }}", {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.QP_CSRF },
+    body: JSON.stringify({
+      message: msg,
+      subject_id: document.getElementById('tutorSubject').value,
+      mode: document.getElementById('tutorMode').value,
+      history
+    })
+  })
+  .then(r => r.json())
+  .then(d => {
+    appendMsg('ai', d.reply || 'No response received.');
+    history.push({ role: 'assistant', text: d.reply || '' });
+  })
+  .catch(() => appendMsg('ai', 'Could not reach the tutor service. Please try again.'))
+  .finally(() => { btn.disabled = false; });
+});
+</script>
+{% endblock %}

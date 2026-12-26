@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Intelligent Examination &amp; Learning Platform{% endblock %}
+{% block body %}
+<nav class="navbar navbar-expand-lg navbar-dark position-sticky top-0" style="background:rgba(15,23,42,0.95);backdrop-filter:blur(8px);z-index:1030;">
+  <div class="container py-1">
+    <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="{{ url_for('main.index') }}">
+      <span class="qp-logo-mark"><i class="bi bi-activity"></i></span> QuizPulse AI
+    </a>
+    <div class="d-flex gap-2">
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('main.dashboard_redirect') }}" class="btn btn-primary btn-sm px-3">Open Dashboard</a>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-sm px-3">Sign In</a>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm px-3">Get Started</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+
+<section class="qp-hero py-5">
+  <div class="container py-5 position-relative">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7">
+        <div class="qp-brand-badge mb-4"><i class="bi bi-stars text-warning"></i> Intelligent Assessment Platform</div>
+        <h1 class="display-4 fw-bold mb-3" style="letter-spacing:-0.02em;">Don't Just Measure Marks.<br>Understand Learning.</h1>
+        <p class="lead text-light opacity-75 mb-4">
+          QuizPulse AI unites adaptive examinations, real Scikit-learn performance predictions, NetworkX knowledge graphs, evidence-based misconception detection, and live multiplayer quiz battles in one modern platform.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg px-4">Create Student Account</a>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg px-4">Faculty / Admin Login</a>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card border-0 rounded-4 shadow-lg p-4 bg-white text-dark">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <span class="fw-bold"><i class="bi bi-graph-up-arrow text-primary me-1"></i> Platform Snapshot</span>
+            <span class="badge badge-soft-indigo">Live DB</span>
+          </div>
+          <div class="row g-3 text-center">
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="h3 fw-bold mb-0 text-primary">{{ stats.subjects }}</div>
+                <div class="small text-muted">Active Subjects</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="h3 fw-bold mb-0 text-indigo" style="color:#4f46e5">{{ stats.exams }}</div>
+                <div class="small text-muted">Published Exams</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="h3 fw-bold mb-0 text-success">{{ stats.students }}</div>
+                <div class="small text-muted">Enrolled Students</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="h3 fw-bold mb-0 text-dark">{{ stats.results }}</div>
+                <div class="small text-muted">Evaluated Attempts</div>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3 pt-3 border-top small text-muted d-flex align-items-center gap-2">
+            <i class="bi bi-shield-lock-fill text-success"></i> Role-based access, CSRF protection &amp; server-side grading.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="container py-5 my-3">
+  <div class="text-center mb-5">
+    <h2 class="fw-bold">Built for Real Academic Intelligence</h2>
+    <p class="text-muted mx-auto" style="max-width:620px;">Every insight is powered by live database records, transparent algorithms, and honest ML data-sufficiency guards.</p>
+  </div>
+  <div class="row g-4">
+    {% set features = [
+      ('bi-sliders', 'Adaptive Difficulty Engine', 'Transparent rule-based engine adjusts Easy, Medium, and Hard questions live based on consecutive responses.'),
+      ('bi-cpu', 'Scikit-learn ML Prediction', 'Random Forest regressor estimates score ranges and risk levels only once sufficient real student data exists.'),
+      ('bi-diagram-3', 'NetworkX Knowledge Graph', 'Interactive prerequisite graph maps mastered concepts, missing foundations, and next recommended topics.'),
+      ('bi-search-heart', 'Misconception Detector', 'Evidence-based clustering identifies repeated wrong-answer patterns across topics without single-error guesswork.'),
+      ('bi-robot', 'Personal AI Tutor & Paper Gen', 'Configurable LLM API generates draft questions for faculty review and provides guided student tutoring.'),
+      ('bi-lightning-charge', 'Live Quiz Battles', 'Real-time Flask-SocketIO multiplayer rooms with synchronized timers, speed scoring, and live leaderboards.'),
+    ] %}
+    {% for icon, title, desc in features %}
+    <div class="col-md-6 col-lg-4">
+      <div class="qp-feature-card">
+        <div class="qp-icon-box mb-3"><i class="bi {{ icon }}"></i></div>
+        <h5 class="fw-bold mb-2">{{ title }}</h5>
+        <p class="text-muted small mb-0">{{ desc }}</p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<footer class="bg-dark text-light py-4 mt-5">
+  <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+    <div><strong>QuizPulse AI</strong> — {{ app_tagline }}</div>
+    <div class="text-secondary">Flask &bull; MySQL &bull; Scikit-learn &bull; NetworkX &bull; Socket.IO &bull; ReportLab</div>
+  </div>
+</footer>
+{% endblock %}

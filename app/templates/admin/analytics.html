@@ -1,0 +1,126 @@
+{% extends "app_shell.html" %}
+{% block title %}Analytics &amp; Weakness Heatmap{% endblock %}
+{% block page_title %}Class Analytics, Heatmap &amp; Intelligence{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.class_report_pdf') }}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1"></i>Export Class PDF</a>
+{% endblock %}
+{% block content %}
+<!-- Filters -->
+<div class="qp-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Subject</label>
+      <select name="subject_id" class="form-select form-select-sm">
+        <option value="">All Subjects</option>
+        {% for s in subjects %}<option value="{{ s.id }}" {% if filters.subject_id == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Topic</label>
+      <select name="topic_id" class="form-select form-select-sm">
+        <option value="">All Topics</option>
+        {% for t in topics %}<option value="{{ t.id }}" {% if filters.topic_id == t.id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Examination</label>
+      <select name="quiz_id" class="form-select form-select-sm">
+        <option value="">All Exams</option>
+        {% for q in quizzes %}<option value="{{ q.id }}" {% if filters.quiz_id == q.id %}selected{% endif %}>{{ q.title }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Department</label>
+      <select name="department" class="form-select form-select-sm">
+        <option value="">All</option>
+        {% for d in departments %}<option value="{{ d }}" {% if filters.department == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-sm btn-primary w-100">Apply Filters</button>
+    </div>
+  </form>
+</div>
+
+<!-- Topic Weakness Heatmap -->
+<div class="qp-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h6 class="fw-bold mb-0"><i class="bi bi-grid-3x3-gap-fill text-primary me-1"></i> Topic-Wise Class Weakness Heatmap</h6>
+    <div class="d-flex gap-2 small">
+      <span class="badge badge-soft-success">&ge;80% Strong</span>
+      <span class="badge badge-soft-warning">60-79% Moderate</span>
+      <span class="badge badge-soft-danger">&lt;60% Weak</span>
+    </div>
+  </div>
+  {% if heatmap.cells %}
+  <div class="row g-3">
+    {% for cell in heatmap.cells %}
+    <div class="col-6 col-md-4 col-lg-3">
+      <div class="qp-heat-cell qp-heat-{{ cell.band }}">
+        <div style="font-size:0.7rem" class="text-uppercase fw-semibold opacity-75">{{ cell.subject_name }}</div>
+        <div class="fw-bold mt-1">{{ cell.topic_name }}</div>
+        <div class="h4 fw-bold my-1">{{ cell.accuracy }}%</div>
+        <div style="font-size:0.74rem">{{ cell.correct }}/{{ cell.attempts }} correct</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+    <p class="text-muted small mb-0">No student answers match these filters yet.</p>
+  {% endif %}
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Class Misconceptions -->
+  <div class="col-lg-7">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-1"><i class="bi bi-search-heart text-danger me-1"></i> Most Common Class Misconceptions</h6>
+      <p class="small text-muted mb-3">Evidence threshold: minimum {{ misconceptions.min_evidence_required }} repeated wrong answers per topic.</p>
+      {% if misconceptions.misconceptions %}
+        {% for m in misconceptions.misconceptions %}
+        <div class="border rounded-3 p-3 mb-2 bg-light">
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="fw-bold">{{ m.topic_name }} — {{ m.concept_label }}</span>
+            <span class="badge badge-soft-danger">{{ m.wrong_count }} errors / {{ m.affected_students }} student(s)</span>
+          </div>
+          {% if m.top_wrong_answers %}
+            <div class="small text-muted mt-1">Common wrong pick: <em>"{{ m.top_wrong_answers[0].text }}"</em> ({{ m.top_wrong_answers[0].count }}x)</div>
+          {% endif %}
+          {% if m.explanation_sample %}
+            <div class="small text-secondary mt-1"><strong>Concept fix:</strong> {{ m.explanation_sample }}</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="small text-muted mb-0">No repeated misconception clusters detected yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Adaptive Difficulty Explanation + ML Status -->
+  <div class="col-lg-5">
+    <div class="qp-card p-4 mb-4">
+      <h6 class="fw-bold mb-2"><i class="bi bi-sliders text-indigo me-1" style="color:#4f46e5"></i> {{ adaptive_info.title }}</h6>
+      <div class="alert alert-info py-2 small mb-2">{{ adaptive_info.note }}</div>
+      <ul class="small text-muted ps-3 mb-0">
+        {% for rule in adaptive_info.rules %}
+          <li class="mb-1">{{ rule }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="qp-card p-4">
+      <h6 class="fw-bold mb-2"><i class="bi bi-cpu text-primary me-1"></i> ML Predictor Status</h6>
+      <div class="small mb-2">Model: <strong>{{ ml_status.model_name }}</strong></div>
+      <div class="progress mb-2" style="height:10px;">
+        {% set pct = (ml_status.training_records / ml_status.min_required * 100)|round|int %}
+        <div class="progress-bar {{ 'bg-success' if ml_status.ready else 'bg-warning' }}" style="width:{{ [pct, 100]|min }}%"></div>
+      </div>
+      <div class="small text-muted">
+        {{ ml_status.training_records }} / {{ ml_status.min_required }} real historical attempt transitions available.
+        {{ 'Active and ready for student predictions.' if ml_status.ready else 'Waiting for more real student attempts before generating predictions.' }}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

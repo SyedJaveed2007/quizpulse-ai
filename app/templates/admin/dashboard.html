@@ -1,0 +1,165 @@
+{% extends "app_shell.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block page_title %}Faculty &amp; Admin Analytics Dashboard{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.class_report_pdf') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-pdf me-1"></i>Class PDF</a>
+  <a href="{{ url_for('admin.create_exam') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>New Exam</a>
+{% endblock %}
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2"><div class="qp-kpi"><div class="qp-kpi-label">Students</div><div class="qp-kpi-value">{{ metrics.total_students }}</div><div class="small text-muted">Registered</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="qp-kpi"><div class="qp-kpi-label">Examinations</div><div class="qp-kpi-value">{{ metrics.total_exams }}</div><div class="small text-muted">Total Created</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="qp-kpi"><div class="qp-kpi-label">Questions</div><div class="qp-kpi-value">{{ metrics.total_questions }}</div><div class="small text-muted">Approved</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="qp-kpi"><div class="qp-kpi-label">Class Average</div><div class="qp-kpi-value text-primary">{{ metrics.avg_performance }}%</div><div class="small text-muted">{{ metrics.total_results }} attempts</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="qp-kpi"><div class="qp-kpi-label">High / Low</div><div class="qp-kpi-value fs-4 mt-2">{{ metrics.highest_score }}% / {{ metrics.lowest_score }}%</div><div class="small text-muted">Score range</div></div></div>
+  <div class="col-6 col-md-4 col-xl-2"><div class="qp-kpi"><div class="qp-kpi-label">At Risk (&lt;50%)</div><div class="qp-kpi-value text-danger">{{ metrics.at_risk_count }}</div><div class="small text-muted">Need support</div></div></div>
+</div>
+
+<!-- System Status Strip -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="qp-card p-3 d-flex justify-content-between align-items-center">
+      <div class="small"><i class="bi bi-cpu text-primary me-2"></i><strong>ML Predictor:</strong> {{ ml_status.training_records }}/{{ ml_status.min_required }} records</div>
+      <span class="badge {{ 'badge-soft-success' if ml_status.ready else 'badge-soft-warning' }}">{{ 'Ready' if ml_status.ready else 'Collecting Data' }}</span>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="qp-card p-3 d-flex justify-content-between align-items-center">
+      <div class="small"><i class="bi bi-stars text-indigo me-2" style="color:#4f46e5"></i><strong>AI Paper Gen:</strong> {{ metrics.pending_ai_questions }} drafts</div>
+      <span class="badge {{ 'badge-soft-success' if llm_status.configured else 'badge-soft-warning' }}">{{ 'API Connected' if llm_status.configured else 'Key Not Set' }}</span>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="qp-card p-3 d-flex justify-content-between align-items-center">
+      <div class="small"><i class="bi bi-grid-3x3-gap text-danger me-2"></i><strong>Weakness Heatmap:</strong> Live DB</div>
+      <a href="{{ url_for('admin.analytics') }}" class="btn btn-sm btn-outline-secondary py-0">Inspect</a>
+    </div>
+  </div>
+</div>
+
+<!-- Chart.js Visualizations -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Student Performance Distribution</h6>
+      <div style="height:250px"><canvas id="distChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Subject-Wise Average Scores</h6>
+      <div style="height:250px"><canvas id="subjChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Monthly Performance Trend</h6>
+      <div style="height:250px"><canvas id="trendChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Examination Participation</h6>
+      <div style="height:250px"><canvas id="partChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="qp-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-exclamation-triangle-fill text-danger me-1"></i> Students Needing Support</h6>
+        <a href="{{ url_for('admin.analytics') }}" class="small text-decoration-none">View All</a>
+      </div>
+      {% if at_risk %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Student</th><th>Avg</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for item in at_risk %}
+              <tr>
+                <td><a href="{{ url_for('admin.student_detail', student_id=item.student.id) }}" class="text-decoration-none fw-semibold">{{ item.student.user.full_name }}</a></td>
+                <td class="fw-bold text-danger">{{ item.avg_score }}%</td>
+                <td><span class="badge {{ 'badge-soft-danger' if item.risk_level == 'High Risk' else 'badge-soft-warning' }}">{{ item.risk_level }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">No students currently average below 60%.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Recent Examination Activity</h6>
+      {% if metrics.recent_results %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Student</th><th>Exam</th><th>Score</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody>
+              {% for r in metrics.recent_results %}
+              <tr>
+                <td class="fw-semibold">{{ r.student.user.full_name }}</td>
+                <td class="small">{{ r.quiz.title }}</td>
+                <td class="fw-bold">{{ r.percentage }}%</td>
+                <td><span class="badge {{ 'badge-soft-success' if r.passed else 'badge-soft-danger' }}">{{ 'Passed' if r.passed else 'Needs Review' }}</span></td>
+                <td class="small text-muted">{{ r.evaluated_at.strftime('%Y-%m-%d') }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">No examination submissions yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+fetch("{{ url_for('api.admin_charts') }}")
+  .then(r => r.json())
+  .then(data => {
+    const common = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
+    new Chart(document.getElementById('distChart'), {
+      type: 'bar',
+      data: {
+        labels: data.distribution.labels,
+        datasets: [{ data: data.distribution.values, backgroundColor: ['#ef4444','#f59e0b','#3b82f6','#10b981'], borderRadius: 8 }]
+      },
+      options: common
+    });
+    new Chart(document.getElementById('subjChart'), {
+      type: 'bar',
+      data: {
+        labels: data.subjects.labels.length ? data.subjects.labels : ['No Data'],
+        datasets: [{ data: data.subjects.values.length ? data.subjects.values : [0], backgroundColor: '#4f46e5', borderRadius: 8 }]
+      },
+      options: { ...common, scales: { y: { beginAtZero: true, max: 100 } } }
+    });
+    new Chart(document.getElementById('trendChart'), {
+      type: 'line',
+      data: {
+        labels: data.monthly_trend.labels.length ? data.monthly_trend.labels : ['No Data'],
+        datasets: [{ label: 'Avg %', data: data.monthly_trend.values.length ? data.monthly_trend.values : [0], borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.12)', fill: true, tension: 0.35 }]
+      },
+      options: { ...common, scales: { y: { beginAtZero: true, max: 100 } } }
+    });
+    new Chart(document.getElementById('partChart'), {
+      type: 'doughnut',
+      data: {
+        labels: data.participation.labels.length ? data.participation.labels : ['None'],
+        datasets: [{ data: data.participation.values.length ? data.participation.values : [1], backgroundColor: ['#2563eb','#4f46e5','#06b6d4','#10b981','#f59e0b','#8b5cf6'] }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } } }
+    });
+  });
+</script>
+{% endblock %}

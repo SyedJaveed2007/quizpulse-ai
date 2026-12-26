@@ -1,0 +1,41 @@
+{% extends "app_shell.html" %}
+{% block title %}Examinations{% endblock %}
+{% block page_title %}Available Examinations{% endblock %}
+{% block content %}
+<div class="row g-4">
+  {% for q in quizzes %}
+  {% set my_atts = attempt_map.get(q.id, []) %}
+  {% set in_prog = my_atts | selectattr('status', 'equalto', 'in_progress') | list %}
+  {% set completed = my_atts | selectattr('status', 'in', ['submitted', 'auto_submitted']) | list %}
+  <div class="col-md-6 col-xl-4">
+    <div class="qp-card p-4 h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <span class="badge badge-soft-info">{{ q.subject.code }}</span>
+        {% if q.is_adaptive %}
+          <span class="badge badge-soft-indigo"><i class="bi bi-sliders me-1"></i>Adaptive</span>
+        {% endif %}
+      </div>
+      <h5 class="fw-bold mb-1">{{ q.title }}</h5>
+      <p class="small text-muted flex-grow-1">{{ q.description or q.subject.name }}</p>
+      <div class="small text-secondary mb-3 d-flex flex-wrap gap-3">
+        <span><i class="bi bi-clock me-1"></i>{{ q.duration_minutes }} min</span>
+        <span><i class="bi bi-list-check me-1"></i>{{ q.question_count }} Qs</span>
+        <span><i class="bi bi-award me-1"></i>{{ q.total_marks }} marks</span>
+        {% if q.negative_marking_enabled %}<span class="text-danger">-{{ q.negative_marks_per_wrong }} wrong</span>{% endif %}
+      </div>
+      <div class="d-flex gap-2">
+        <form method="post" action="{{ url_for('student.start_exam', quiz_id=q.id) }}" class="flex-grow-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-primary w-100">{{ 'Resume Attempt' if in_prog else 'Start Exam' }}</button>
+        </form>
+        {% if completed %}
+          <a href="{{ url_for('student.view_result', attempt_id=completed[-1].id) }}" class="btn btn-outline-secondary">Result</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="qp-card p-5 text-center text-muted">No examinations are published right now.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

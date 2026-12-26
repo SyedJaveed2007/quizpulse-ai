@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}{{ quiz.title }}{% endblock %}
+{% block body %}
+<div class="qp-exam-shell">
+  <header class="qp-exam-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <div class="fw-bold">{{ quiz.title }}</div>
+      <div class="small opacity-75">{{ quiz.subject.name }} &bull; {{ questions|length }} Questions {% if quiz.negative_marking_enabled %}&bull; Negative Marking: -{{ quiz.negative_marks_per_wrong }}{% endif %}</div>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+      <button type="button" class="btn btn-sm btn-outline-light" onclick="enterFullscreen()"><i class="bi bi-arrows-fullscreen me-1"></i>Fullscreen</button>
+      <div class="qp-timer-pill" id="timerDisplay">--:--</div>
+      <form method="post" action="{{ url_for('student.submit_exam', attempt_id=attempt.id) }}" id="submitForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="auto_submitted" id="autoSubField" value="false">
+        <button type="button" class="btn btn-sm btn-success fw-semibold" onclick="confirmSubmit()">Submit Exam</button>
+      </form>
+    </div>
+  </header>
+
+  {% if monitoring_enabled %}
+  <div class="bg-warning-subtle text-warning-emphasis px-4 py-2 small text-center border-bottom">
+    <i class="bi bi-shield-check me-1"></i>
+    Transparency Notice: Tab switches, fullscreen exits, and page reloads are logged as warning signals for faculty awareness only. No webcam or microphone is recorded.
+    <span id="saveStatus" class="ms-3 fw-semibold text-success"></span>
+  </div>
+  {% endif %}
+
+  <div class="container py-4">
+    <div class="row g-4">
+      <div class="col-lg-9">
+        <div id="questionCard" class="qp-card p-4 p-md-5"></div>
+        <div class="d-flex justify-content-between mt-3">
+          <button class="btn btn-outline-secondary" id="prevBtn" onclick="goStep(-1)"><i class="bi bi-arrow-left me-1"></i>Previous</button>
+          <button class="btn btn-primary" id="nextBtn" onclick="goStep(1)">Next<i class="bi bi-arrow-right ms-1"></i></button>
+        </div>
+      </div>
+      <div class="col-lg-3">
+        <div class="qp-card p-3 sticky-top" style="top:86px;">
+          <div class="small fw-bold text-uppercase text-muted mb-2">Question Navigator</div>
+          <div class="d-flex flex-wrap gap-2" id="navDots"></div>
+          <hr>
+          <div class="small text-muted">
+            <div><span class="badge bg-primary me-1">&nbsp;</span> Current</div>
+            <div class="mt-1"><span class="badge bg-info-subtle text-info-emphasis me-1">&nbsp;</span> Answered</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const QUESTIONS = {{ questions | tojson }};
+const ATTEMPT_ID = {{ attempt.id }};
+let remaining = {{ remaining_seconds }};
+let currentIdx = 0;
+let submitted = false;
+let qEnteredAt = Date.now();
+const state = {};
+QUESTIONS.forEach(q => {
+  state[q.id] = { option_id: q.selected_option_id, confidence: q.confidence || 'medium' };
+});
+
+function renderNav() {
+  const wrap = document.getElementById('navDots');
+  wrap.innerHTML = '';
+  QUESTIONS.forEach((q, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'qp-qnav-dot' + (idx === currentIdx ? ' current' : state[q.id].option_id ? ' answered' : '');
+    btn.textContent = idx + 1;
+    btn.onclick = () => { currentIdx = idx; renderQuestion(); };
+    wrap.appendChild(btn);
+  });
+}
+
+function renderQuestion() {
+  const q = QUESTIONS[currentIdx];
+  qEnteredAt = Date.now();
+  const s = state[q.id];
+  const card = document.getElementById('questionCard');
+  card.innerHTML = `
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <span class="badge badge-soft-indigo">Question ${currentIdx + 1} of ${QUESTIONS.length}</span>
+      <span class="small text-muted">${q.topic} &bull; ${q.difficulty.toUpperCase()} &bull; ${q.marks} mark(s)</span>
+    </div>
+    <h5 class="fw-bold mb-4">${q.text}</h5>
+
+    <div class="mb-4 p-3 rounded-3 bg-light border">
+      <div class="small fw-semibold text-muted mb-2"><i class="bi bi-speedometer2 me-1"></i> How confident are you before answering?</div>
+      <div class="d-flex flex-wrap gap-2">
+        ${['low','medium','high'].map(lvl => `
+          <button type="button" class="qp-conf-chip ${s.confidence === lvl ? 'active-' + lvl : ''}" onclick="setConf(${q.id}, '${lvl}')">
+            ${lvl === 'low' ? 'Low Confidence' : lvl === 'medium' ? 'Medium Confidence' : 'High Confidence'}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+
+    <div>
+      ${q.options.map((o, i) => `
+        <button type="button" class="qp-option-btn ${s.option_id === o.id ? 'selected' : ''}" onclick="pickOption(${q.id}, ${o.id})">
+          <span class="badge ${s.option_id === o.id ? 'bg-primary' : 'bg-light text-dark border'}">${String.fromCharCode(65 + i)}</span>
+          <span>${o.text}</span>
+        </button>
+      `).join('')}
+    </div>
+  `;
+  document.getElementById('prevBtn').disabled = currentIdx === 0;
+  document.getElementById('nextBtn').textContent = currentIdx === QUESTIONS.length - 1 ? 'Review & Finish' : 'Next';
+  renderNav();
+}
+
+function setConf(qid, lvl) {
+  state[qid].confidence = lvl;
+  autosave(qid);
+  renderQuestion();
+}
+
+function pickOption(qid, optId) {
+  state[qid].option_id = optId;
+  autosave(qid);
+  renderQuestion();
+}
+
+function autosave(qid) {
+  const spent = Math.max(0, Math.round((Date.now() - qEnteredAt) / 1000));
+  const statusEl = document.getElementById('saveStatus');
+  if (statusEl) statusEl.textContent = 'Saving...';
+  fetch(`/api/exam/${ATTEMPT_ID}/autosave`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.QP_CSRF },
+    body: JSON.stringify({ question_id: qid, option_id: state[qid].option_id, confidence: state[qid].confidence, time_spent: spent })
+  }).then(() => { if (statusEl) statusEl.textContent = 'All answers saved'; });
+}
+
+function goStep(delta) {
+  if (delta === 1 && currentIdx === QUESTIONS.length - 1) return confirmSubmit();
+  currentIdx = Math.max(0, Math.min(QUESTIONS.length - 1, currentIdx + delta));
+  renderQuestion();
+}
+
+function confirmSubmit() {
+  if (confirm('Submit your examination now? You cannot change answers after submission.')) {
+    submitted = true;
+    document.getElementById('submitForm').submit();
+  }
+}
+
+function tickTimer() {
+  const el = document.getElementById('timerDisplay');
+  const m = Math.floor(remaining / 60).toString().padStart(2, '0');
+  const s = (remaining % 60).toString().padStart(2, '0');
+  el.textContent = `${m}:${s}`;
+  el.classList.toggle('urgent', remaining <= 60);
+  if (remaining <= 0 && !submitted) {
+    submitted = true;
+    document.getElementById('autoSubField').value = 'true';
+    document.getElementById('submitForm').submit();
+    return;
+  }
+  remaining--;
+}
+
+function enterFullscreen() {
+  document.documentElement.requestFullscreen?.().catch(() => {});
+}
+
+{% if monitoring_enabled %}
+function logSignal(type, details) {
+  if (submitted) return;
+  fetch(`/api/exam/${ATTEMPT_ID}/integrity-event`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.QP_CSRF },
+    body: JSON.stringify({ event_type: type, details })
+  }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) logSignal('tab_hidden', 'Browser tab visibility changed during exam.');
+});
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) logSignal('fullscreen_exit', 'Student exited fullscreen mode.');
+});
+if (performance.getEntriesByType?.('navigation')[0]?.type === 'reload') {
+  logSignal('page_reload', 'Exam page was reloaded during active attempt.');
+}
+{% endif %}
+
+renderQuestion();
+tickTimer();
+setInterval(tickTimer, 1000);
+</script>
+{% endblock %}

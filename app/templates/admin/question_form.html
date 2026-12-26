@@ -1,0 +1,138 @@
+{% extends "app_shell.html" %}
+{% block title %}{{ 'Edit Question' if question else 'New Question' }}{% endblock %}
+{% block page_title %}{{ 'Edit Question #' ~ question.id if question else 'Create Question' }}{% endblock %}
+{% block content %}
+<div class="qp-card p-4" style="max-width:860px;">
+  {% if duplicates %}
+    <div class="alert alert-warning">
+      <strong>Duplicate Warning:</strong> Similar question(s) already exist:
+      <ul class="mb-0 mt-1 small">
+        {% for d in duplicates %}
+          <li>#{{ d.id }} ({{ (d.similarity*100)|int }}% match): {{ d.text[:120] }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Subject</label>
+        <select name="subject_id" id="subjSelect" class="form-select" required>
+          {% for s in subjects %}
+            <option value="{{ s.id }}" {% if (question and question.subject_id == s.id) %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Topic</label>
+        <select name="topic_id" class="form-select" required>
+          {% for t in topics %}
+            <option value="{{ t.id }}" {% if (question and question.topic_id == t.id) %}selected{% endif %}>{{ t.subject.code }} — {{ t.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Difficulty</label>
+        <select name="difficulty" class="form-select">
+          {% for d in ['easy','medium','hard'] %}
+            <option value="{{ d }}" {% if question and question.difficulty == d %}selected{% endif %}>{{ d.title() }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Marks</label>
+        <input type="number" step="0.5" min="0.5" name="marks" value="{{ question.marks if question else 1 }}" class="form-control">
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label small fw-semibold">Question Text</label>
+      <textarea name="question_text" id="qText" rows="3" class="form-control" required>{{ question.question_text if question else (form_data.question_text if form_data else '') }}</textarea>
+      <div id="dupAlert" class="small text-warning mt-1 d-none"></div>
+    </div>
+
+    {% set opt_map = {} %}
+    {% if question %}
+      {% for o in question.options %}{% set _ = opt_map.update({o.option_label: o}) %}{% endfor %}
+    {% endif %}
+
+    <div class="row g-3 mb-3">
+      {% for lbl in ['A', 'B', 'C', 'D'] %}
+      <div class="col-md-6">
+        <div class="border rounded-3 p-3 bg-light">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <label class="fw-bold small mb-0">Option {{ lbl }}</label>
+            <div class="form-check form-check-inline mb-0">
+              <input class="form-check-input" type="radio" name="correct_option" value="{{ lbl }}" {% if (opt_map.get(lbl) and opt_map.get(lbl).is_correct) or (not question and lbl == 'A') %}checked{% endif %}>
+              <label class="form-check-label small">Correct</label>
+            </div>
+          </div>
+          <input name="option_{{ lbl }}" class="form-control form-control-sm mb-2" value="{{ opt_map.get(lbl).option_text if opt_map.get(lbl) else '' }}" placeholder="Answer option {{ lbl }}">
+          <input name="hint_{{ lbl }}" class="form-control form-control-sm" value="{{ opt_map.get(lbl).misconception_hint or '' if opt_map.get(lbl) else '' }}" placeholder="Optional misconception hint if chosen">
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-7">
+        <label class="form-label small fw-semibold">Explanation</label>
+        <textarea name="explanation" rows="2" class="form-control">{{ question.explanation or '' if question else '' }}</textarea>
+      </div>
+      <div class="col-md-5">
+        <label class="form-label small fw-semibold">Misconception Concept Tag</label>
+        <input name="misconception_tag" value="{{ question.misconception_tag or '' if question else '' }}" class="form-control" placeholder="e.g. Off-by-One Range Error">
+        {% if question %}
+          <label class="form-label small fw-semibold mt-2">Status</label>
+          <select name="status" class="form-select form-select-sm">
+            {% for st in ['approved','draft','rejected','archived'] %}
+              <option value="{{ st }}" {% if question.status == st %}selected{% endif %}>{{ st.title() }}</option>
+            {% endfor %}
+          </select>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if duplicates %}
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" name="allow_duplicate" id="allowDup" value="1">
+        <label class="form-check-label small" for="allowDup">Save anyway despite similarity warning</label>
+      </div>
+    {% endif %}
+
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary px-4">Save Question</button>
+      <a href="{{ url_for('admin.questions') }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const qInput = document.getElementById('qText');
+const dupAlert = document.getElementById('dupAlert');
+if (qInput && dupAlert) {
+  let timer;
+  qInput.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (qInput.value.trim().length < 18) return dupAlert.classList.add('d-none');
+      fetch("{{ url_for('api.check_duplicate') }}", {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.QP_CSRF },
+        body: JSON.stringify({ question_text: qInput.value, subject_id: document.getElementById('subjSelect').value })
+      }).then(r => r.json()).then(d => {
+        if (d.duplicates && d.duplicates.length) {
+          dupAlert.textContent = `Heads up: ${Math.round(d.duplicates[0].similarity*100)}% similar to Question #${d.duplicates[0].id}`;
+          dupAlert.classList.remove('d-none');
+        } else {
+          dupAlert.classList.add('d-none');
+        }
+      });
+    }, 500);
+  });
+}
+</script>
+{% endblock %}

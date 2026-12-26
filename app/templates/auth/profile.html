@@ -1,0 +1,47 @@
+{% extends "app_shell.html" %}
+{% block title %}My Profile{% endblock %}
+{% block page_title %}Account Profile{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="qp-card p-4">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="qp-logo-mark" style="width:54px;height:54px;font-size:1.5rem;"><i class="bi bi-person-fill"></i></div>
+        <div>
+          <h5 class="fw-bold mb-0">{{ current_user.full_name }}</h5>
+          <div class="small text-muted">{{ current_user.email }} &bull; {{ current_user.role_name.replace('_', ' ').title() }}</div>
+        </div>
+      </div>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Full Name</label>
+            <input type="text" name="full_name" class="form-control" value="{{ current_user.full_name }}" required>
+          </div>
+          {% if current_user.is_student and current_user.student_profile %}
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold">Department</label>
+            <input type="text" name="department" class="form-control" value="{{ current_user.student_profile.department or '' }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Semester</label>
+            <input type="number" name="semester" min="1" max="10" class="form-control" value="{{ current_user.student_profile.semester or 5 }}">
+          </div>
+          {% endif %}
+          <div class="col-12"><hr class="my-2"><div class="small fw-semibold text-muted">Change Password (leave blank to keep current)</div></div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Current Password</label>
+            <input type="password" name="current_password" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">New Password</label>
+            <input type="password" name="new_password" minlength="8" class="form-control">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary mt-4 px-4">Save Changes</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

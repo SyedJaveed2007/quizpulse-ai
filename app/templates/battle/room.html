@@ -1,0 +1,143 @@
+{% extends "app_shell.html" %}
+{% block title %}Battle Room {{ room.room_code }}{% endblock %}
+{% block page_title %}{{ room.title }} — Room Code: {{ room.room_code }}{% endblock %}
+{% block head_extra %}
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="qp-card p-4 p-md-5" id="battleStage">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <span class="badge badge-soft-indigo fs-6">CODE: {{ room.room_code }}</span>
+        <span class="badge bg-dark fs-6" id="battleTimer">Waiting</span>
+      </div>
+
+      <div id="waitingPane" class="{% if room.status != 'waiting' %}d-none{% endif %} text-center py-4">
+        <i class="bi bi-lightning-charge-fill text-warning display-4"></i>
+        <h4 class="fw-bold mt-2">Ready for Battle!</h4>
+        <p class="text-muted small">Share code <strong>{{ room.room_code }}</strong> so others can join before starting.</p>
+        {% if is_host %}
+          <button class="btn btn-primary btn-lg px-5" onclick="startBattle()">Start Battle Now</button>
+        {% else %}
+          <div class="text-muted small">Waiting for host to start the battle...</div>
+        {% endif %}
+      </div>
+
+      <div id="questionPane" class="d-none">
+        <div class="small text-muted mb-1" id="qCounter"></div>
+        <h4 class="fw-bold mb-4" id="qText"></h4>
+        <div id="battleOpts"></div>
+        <div id="answerFeedback" class="mt-3 fw-semibold"></div>
+        {% if is_host %}
+          <button class="btn btn-outline-primary mt-3" onclick="nextQuestion()">Next Question / Finish <i class="bi bi-arrow-right"></i></button>
+        {% endif %}
+      </div>
+
+      <div id="finishedPane" class="{% if room.status != 'finished' %}d-none{% endif %} text-center py-4">
+        <i class="bi bi-trophy-fill text-warning display-3"></i>
+        <h3 class="fw-bold mt-2">Battle Finished!</h3>
+        <p class="text-muted">Check the live rankings on the right for final scores.</p>
+        <a href="{{ url_for('battle.lobby') }}" class="btn btn-primary">Back to Lobby</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="qp-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-bar-chart-fill text-primary me-1"></i> Live Leaderboard</h6>
+      <div id="liveBoard"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ROOM_CODE = "{{ room.room_code }}";
+const IS_HOST = {{ 'true' if is_host else 'false' }};
+const socket = io();
+let countdownInt = null;
+let answeredCurrent = false;
+
+function renderBoard(board) {
+  const el = document.getElementById('liveBoard');
+  if (!board || !board.length) {
+    el.innerHTML = '<div class="small text-muted">No players yet.</div>';
+    return;
+  }
+  el.innerHTML = board.map(p => `
+    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+      <div><strong>#${p.rank}</strong> ${p.display_name} <span class="text-muted small">(${p.correct_count} ✓)</span></div>
+      <span class="badge badge-soft-indigo fs-6">${p.score}</span>
+    </div>
+  `).join('');
+}
+
+function renderQuestion(q) {
+  if (!q) return;
+  answeredCurrent = false;
+  document.getElementById('waitingPane').classList.add('d-none');
+  document.getElementById('finishedPane').classList.add('d-none');
+  document.getElementById('questionPane').classList.remove('d-none');
+  document.getElementById('answerFeedback').textContent = '';
+  document.getElementById('qCounter').textContent = `Question ${q.index + 1} of ${q.total}`;
+  document.getElementById('qText').textContent = q.question_text;
+  document.getElementById('battleOpts').innerHTML = q.options.map(o => `
+    <button type="button" class="qp-option-btn" onclick="submitAnswer(${o.id}, this)">
+      <span class="badge bg-light text-dark border">${o.label}</span>
+      <span>${o.text}</span>
+    </button>
+  `).join('');
+
+  clearInterval(countdownInt);
+  let left = q.remaining_seconds;
+  const timerEl = document.getElementById('battleTimer');
+  timerEl.textContent = `${left}s`;
+  countdownInt = setInterval(() => {
+    left = Math.max(0, left - 1);
+    timerEl.textContent = `${left}s`;
+    if (left === 0) clearInterval(countdownInt);
+  }, 1000);
+}
+
+function startBattle() { socket.emit('start_battle', { room_code: ROOM_CODE }); }
+function nextQuestion() { socket.emit('next_battle_question', { room_code: ROOM_CODE }); }
+function submitAnswer(optId, btn) {
+  if (answeredCurrent) return;
+  answeredCurrent = true;
+  document.querySelectorAll('#battleOpts .qp-option-btn').forEach(b => b.disabled = true);
+  btn.classList.add('selected');
+  socket.emit('submit_battle_answer', { room_code: ROOM_CODE, option_id: optId });
+}
+
+socket.on('connect', () => socket.emit('join_battle', { room_code: ROOM_CODE }));
+socket.on('room_state', data => {
+  renderBoard(data.leaderboard);
+  if (data.status === 'active' && data.question) renderQuestion(data.question);
+});
+socket.on('new_question', data => {
+  renderBoard(data.leaderboard);
+  renderQuestion(data.question);
+});
+socket.on('leaderboard_update', data => renderBoard(data.leaderboard));
+socket.on('answer_result', res => {
+  const fb = document.getElementById('answerFeedback');
+  if (res.accepted) {
+    fb.className = 'mt-3 fw-semibold ' + (res.is_correct ? 'text-success' : 'text-danger');
+    fb.textContent = res.is_correct ? `Correct! +${res.points_awarded} points` : 'Incorrect — +0 points';
+    renderBoard(res.leaderboard);
+  }
+});
+socket.on('battle_finished', data => {
+  clearInterval(countdownInt);
+  document.getElementById('battleTimer').textContent = 'Done';
+  document.getElementById('questionPane').classList.add('d-none');
+  document.getElementById('finishedPane').classList.remove('d-none');
+  renderBoard(data.leaderboard);
+});
+
+renderBoard({{ leaderboard | tojson }});
+{% if current_q %}renderQuestion({{ current_q | tojson }});{% endif %}
+</script>
+{% endblock %}

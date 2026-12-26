@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Student Registration{% endblock %}
+{% block body %}
+<div class="min-vh-100 d-flex align-items-center py-5" style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 60%,#312e81 100%);">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-8 col-lg-6">
+        <div class="text-center mb-4">
+          <a href="{{ url_for('main.index') }}" class="text-decoration-none text-white d-inline-flex align-items-center gap-2 fs-4 fw-bold">
+            <span class="qp-logo-mark"><i class="bi bi-activity"></i></span> QuizPulse AI
+          </a>
+        </div>
+        <div class="card border-0 rounded-4 shadow-lg p-4 p-md-5 bg-white">
+          <h4 class="fw-bold mb-1">Create Student Account</h4>
+          <p class="text-muted small mb-4">Start taking adaptive exams, exploring your Knowledge Graph, and tracking mastery.</p>
+
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for cat, msg in messages %}
+                <div class="alert alert-{{ cat }} py-2 small">{{ msg }}</div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
+
+          <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-3">
+              <div class="col-12">
+                <label class="form-label small fw-semibold">Full Name</label>
+                <input type="text" name="full_name" class="form-control" required>
+              </div>
+              <div class="col-md-7">
+                <label class="form-label small fw-semibold">Email Address</label>
+                <input type="email" name="email" class="form-control" required>
+              </div>
+              <div class="col-md-5">
+                <label class="form-label small fw-semibold">Roll Number (Optional)</label>
+                <input type="text" name="roll_number" class="form-control" placeholder="e.g. CS2301">
+              </div>
+              <div class="col-md-8">
+                <label class="form-label small fw-semibold">Department</label>
+                <input type="text" name="department" class="form-control" value="Computer Science">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">Semester</label>
+                <input type="number" name="semester" min="1" max="10" class="form-control" value="5">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Password (min 8 chars)</label>
+                <input type="password" name="password" minlength="8" class="form-control" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Confirm Password</label>
+                <input type="password" name="confirm_password" minlength="8" class="form-control" required>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-lg w-100 mt-4">Create Account</button>
+          </form>
+
+          <div class="text-center small text-muted mt-4">
+            Already registered? <a href="{{ url_for('auth.login') }}" class="fw-semibold text-decoration-none">Sign in</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "app_shell.html" %}
+{% block title %}Manage Admins{% endblock %}
+{% block page_title %}Manage Faculty / Admin Accounts{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="qp-card p-4">
+      <h6 class="fw-bold mb-3">Create New Faculty Admin</h6>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="create">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Full Name</label>
+          <input type="text" name="full_name" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Email</label>
+          <input type="email" name="email" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Temporary Password (min 8 chars)</label>
+          <input type="password" name="password" minlength="8" class="form-control" required>
+        </div>
+        <button class="btn btn-primary w-100">Create Admin Account</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="qp-card p-4">
+      <h6 class="fw-bold mb-3">Existing Administrators</h6>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for a in admins %}
+            <tr>
+              <td class="fw-semibold">{{ a.full_name }}</td>
+              <td class="small text-muted">{{ a.email }}</td>
+              <td><span class="badge badge-soft-indigo">{{ a.role_name }}</span></td>
+              <td><span class="badge {{ 'badge-soft-success' if a.is_active else 'badge-soft-danger' }}">{{ 'Active' if a.is_active else 'Inactive' }}</span></td>
+              <td class="text-end">
+                {% if a.role_name == 'admin' %}
+                <form method="post" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="toggle">
+                  <input type="hidden" name="user_id" value="{{ a.id }}">
+                  <button class="btn btn-sm btn-outline-secondary">{{ 'Disable' if a.is_active else 'Enable' }}</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

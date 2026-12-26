@@ -1,0 +1,56 @@
+{% extends "app_shell.html" %}
+{% block title %}Exam Integrity Monitor{% endblock %}
+{% block page_title %}Smart Exam Activity &amp; Integrity Monitor{% endblock %}
+{% block content %}
+<div class="alert alert-info border-0 shadow-sm mb-4 small">
+  <i class="bi bi-info-circle-fill me-1"></i>
+  <strong>Policy Notice:</strong> Logged events (tab visibility changes, full-screen exits, rapid submissions) are strictly <strong>warning signals for faculty awareness</strong> — never proof of cheating and never trigger automatic punishment. No webcam or microphone recording is performed.
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Attempts With Warning Signals</h6>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Student</th><th>Exam</th><th>Signals</th></tr></thead>
+          <tbody>
+            {% for att in flagged_attempts %}
+            <tr>
+              <td class="fw-semibold">{{ att.student.user.full_name }}</td>
+              <td class="small">{{ att.quiz.title }}</td>
+              <td><span class="badge badge-soft-warning">{{ att.integrity_warning_count }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-muted small">No warning signals recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Detailed Activity Log</h6>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Student</th><th>Event</th><th>Severity</th><th>Details</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for log in logs %}
+            <tr>
+              <td class="small fw-semibold">{{ log.student.user.full_name }}</td>
+              <td><span class="badge badge-soft-info">{{ log.event_type.replace('_', ' ').title() }}</span></td>
+              <td><span class="badge {{ 'badge-soft-warning' if log.severity == 'medium' else 'badge-soft-indigo' }}">{{ log.severity.title() }}</span></td>
+              <td class="small text-muted">{{ log.details }}</td>
+              <td class="small text-secondary text-nowrap">{{ log.created_at.strftime('%m-%d %H:%M') }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-muted small">Clean session — no warning events logged.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "app_shell.html" %}
+{% block title %}{{ student.user.full_name }}{% endblock %}
+{% block page_title %}Student Diagnostic Profile{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.student_report_pdf', student_id=student.id) }}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1"></i>Download PDF Report</a>
+{% endblock %}
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="qp-card p-4 h-100">
+      <h5 class="fw-bold mb-1">{{ student.user.full_name }}</h5>
+      <div class="small text-muted mb-3">{{ student.roll_number or 'No Roll No' }} &bull; {{ student.department or '' }} &bull; Sem {{ student.semester or '—' }}</div>
+      <div class="p-3 rounded-3 bg-light">
+        <div class="small fw-bold text-uppercase text-muted mb-1">ML Performance Prediction</div>
+        {% if prediction.status == 'available' %}
+          <div class="h4 fw-bold text-primary mb-1">{{ prediction.predicted_score_low }}% – {{ prediction.predicted_score_high }}%</div>
+          <div class="mb-2">
+            <span class="badge {% if prediction.risk_level == 'low' %}badge-soft-success{% elif prediction.risk_level == 'medium' %}badge-soft-warning{% else %}badge-soft-danger{% endif %}">{{ prediction.predicted_category }} ({{ prediction.risk_level.title() }} Risk)</span>
+          </div>
+          <div class="small text-muted">{{ prediction.confidence_note }}</div>
+        {% else %}
+          <div class="small text-muted">{{ prediction.confidence_note }}</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Confidence vs Accuracy Calibration</h6>
+      <div class="row g-2 text-center mb-3">
+        <div class="col-6 col-md-3"><div class="p-2 rounded bg-success-subtle text-success-emphasis"><div class="h4 fw-bold mb-0">{{ confidence.counts.correct_confident }}</div><div style="font-size:0.72rem">Correct &amp; Confident</div></div></div>
+        <div class="col-6 col-md-3"><div class="p-2 rounded bg-info-subtle text-info-emphasis"><div class="h4 fw-bold mb-0">{{ confidence.counts.correct_uncertain }}</div><div style="font-size:0.72rem">Correct &amp; Uncertain</div></div></div>
+        <div class="col-6 col-md-3"><div class="p-2 rounded bg-danger-subtle text-danger-emphasis"><div class="h4 fw-bold mb-0">{{ confidence.counts.incorrect_confident }}</div><div style="font-size:0.72rem">Wrong &amp; Confident</div></div></div>
+        <div class="col-6 col-md-3"><div class="p-2 rounded bg-warning-subtle text-warning-emphasis"><div class="h4 fw-bold mb-0">{{ confidence.counts.incorrect_uncertain }}</div><div style="font-size:0.72rem">Wrong &amp; Uncertain</div></div></div>
+      </div>
+      <div class="small text-muted">{{ confidence.summary }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Examination History</h6>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Exam</th><th>Score</th><th>%</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for r in results %}
+            <tr>
+              <td class="fw-semibold">{{ r.quiz.title }}</td>
+              <td class="small">{{ r.score }} / {{ r.max_score }}</td>
+              <td><span class="badge {{ 'badge-soft-success' if r.passed else 'badge-soft-danger' }}">{{ r.percentage }}%</span></td>
+              <td class="small text-muted">{{ r.evaluated_at.strftime('%Y-%m-%d') }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-muted small">No exam attempts yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="qp-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Confirmed Misconceptions</h6>
+      {% if misconceptions.confirmed_misconceptions %}
+        {% for m in misconceptions.confirmed_misconceptions %}
+          <div class="border rounded-3 p-3 mb-2 bg-light small">
+            <div class="fw-bold text-danger">{{ m.topic_name }} ({{ m.wrong_count }} errors)</div>
+            <div>{{ m.concept_label }}</div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="small text-muted mb-0">{{ misconceptions.policy_note }}</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
