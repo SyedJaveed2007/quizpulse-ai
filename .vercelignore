@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+.pytest_cache/
+instance/
+*.db
+.env
+tests/
+database/
+Dockerfile
+Procfile
+README.md
+.git/

@@ -1,0 +1,7 @@
+# Optional full ML & test dependencies for local / Docker / Azure / AWS deployments.
+# Kept separate so Vercel serverless bundles stay well under the 250 MB limit
+# (QuizPulse AI automatically uses its pure-Python Ridge fallback when absent).
+scikit-learn>=1.4.2
+pandas>=2.2.0
+numpy>=1.26.4
+pytest>=8.0.0

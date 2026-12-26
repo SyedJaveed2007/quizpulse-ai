@@ -23,7 +23,9 @@ def _build_database_url():
         mysql_db = os.environ.get("MYSQL_DB", "quizpulse_db")
         return f"mysql+pymysql://{mysql_user}:{mysql_password}@{mysql_host}:{mysql_port}/{mysql_db}?charset=utf8mb4"
 
-    # Safe local development fallback when MySQL is not yet configured
+    # Safe local development / Vercel serverless fallback when MySQL is not yet configured
+    if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        return "sqlite:////tmp/quizpulse_dev.db"
     instance_dir = os.path.join(BASE_DIR, "instance")
     os.makedirs(instance_dir, exist_ok=True)
     return f"sqlite:///{os.path.join(instance_dir, 'quizpulse_dev.db')}"

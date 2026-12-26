@@ -1,6 +1,5 @@
 import json
-import numpy as np
-import pandas as pd
+import math
 from flask import current_app
 from sqlalchemy import func
 from app.extensions import db
@@ -8,13 +7,75 @@ from app.models import PerformancePrediction, Question, QuizAttempt, Result, Stu
 
 
 def _load_sklearn():
-    """Lazy-import scikit-learn so the app starts cleanly even if an OS policy blocks a .pyd extension."""
+    """Lazy-import scikit-learn so the app starts cleanly on lean serverless hosts or blocked DLL policies."""
     try:
+        import numpy as np
         from sklearn.ensemble import RandomForestRegressor
         from sklearn.model_selection import cross_val_score
-        return RandomForestRegressor, cross_val_score, None
+        return np, RandomForestRegressor, cross_val_score, None
     except ImportError as exc:
-        return None, None, str(exc)
+        return None, None, None, str(exc)
+
+
+def _solve_linear_system(a: list[list[float]], b: list[float]) -> list[float]:
+    """Pure-Python Gaussian elimination with partial pivoting for small Ridge normal equations."""
+    n = len(b)
+    mat = [row[:] + [b[i]] for i, row in enumerate(a)]
+    for col in range(n):
+        pivot = max(range(col, n), key=lambda r: abs(mat[r][col]))
+        mat[col], mat[pivot] = mat[pivot], mat[col]
+        diag = mat[col][col]
+        if abs(diag) < 1e-12:
+            continue
+        for c in range(col, n + 1):
+            mat[col][c] /= diag
+        for r in range(n):
+            if r == col:
+                continue
+            factor = mat[r][col]
+            for c in range(col, n + 1):
+                mat[r][c] -= factor * mat[col][c]
+    return [mat[i][n] for i in range(n)]
+
+
+def _ridge_predict_pure_python(X: list[list[float]], y: list[float], x_pred: list[float]) -> tuple[float, float, list[float]]:
+    """Lightweight Ridge Regression in pure Python (no NumPy/SciPy required)."""
+    n_samples = len(X)
+    n_features = len(X[0])
+
+    means = [sum(row[j] for row in X) / n_samples for j in range(n_features)]
+    stds = []
+    for j in range(n_features):
+        var = sum((row[j] - means[j]) ** 2 for row in X) / n_samples
+        s = math.sqrt(var)
+        stds.append(s if s > 1e-8 else 1.0)
+
+    Xs = [[(row[j] - means[j]) / stds[j] for j in range(n_features)] for row in X]
+    xb = [[1.0] + row for row in Xs]
+    d = n_features + 1
+
+    # Normal equations: (X^T X + lambda * I) w = X^T y (do not regularize bias term)
+    xtx = [[0.0] * d for _ in range(d)]
+    xty = [0.0] * d
+    for i in range(n_samples):
+        for j in range(d):
+            xty[j] += xb[i][j] * y[i]
+            for k in range(d):
+                xtx[j][k] += xb[i][j] * xb[i][k]
+    for j in range(1, d):
+        xtx[j][j] += 1.0
+
+    w = _solve_linear_system(xtx, xty)
+    mae = sum(abs(y[i] - sum(xb[i][j] * w[j] for j in range(d))) for i in range(n_samples)) / n_samples
+
+    xps = [1.0] + [(x_pred[j] - means[j]) / stds[j] for j in range(n_features)]
+    pred = sum(xps[j] * w[j] for j in range(d))
+    pred = max(0.0, min(100.0, pred))
+
+    raw_imp = [abs(w[j]) for j in range(1, d)]
+    total_imp = sum(raw_imp) or 1.0
+    importances = [v / total_imp for v in raw_imp]
+    return pred, mae, importances
 
 
 def _categorize_score(score: float) -> tuple[str, str]:
@@ -28,9 +89,9 @@ def _categorize_score(score: float) -> tuple[str, str]:
     return "At Academic Risk", "high"
 
 
-def _build_training_dataframe() -> pd.DataFrame:
+def _build_training_rows() -> list[dict]:
     """
-    Build real historical student feature matrix strictly from completed database results.
+    Build real historical student feature rows strictly from completed database results.
     Each row represents a real result predicted from PRIOR student attempts + question difficulty.
     Never generates synthetic rows.
     """
@@ -40,9 +101,8 @@ def _build_training_dataframe() -> pd.DataFrame:
         .all()
     )
     if not results:
-        return pd.DataFrame()
+        return []
 
-    # Preload per-attempt average difficulty numerically (easy=1, medium=2, hard=3)
     diff_map = {"easy": 1.0, "medium": 2.0, "hard": 3.0}
     attempt_ids = [r.attempt_id for r in results]
     answers = (
@@ -56,8 +116,8 @@ def _build_training_dataframe() -> pd.DataFrame:
         .all()
     )
     diff_by_attempt = {}
-    for aid, is_corr, diff in answers:
-        diff_by_attempt.setdefault(aid, []).append((diff_map.get(diff, 2.0), 1.0 if is_corr else 0.0))
+    for aid, _is_corr, diff in answers:
+        diff_by_attempt.setdefault(aid, []).append(diff_map.get(diff, 2.0))
 
     rows = []
     by_student = {}
@@ -66,33 +126,31 @@ def _build_training_dataframe() -> pd.DataFrame:
 
     for sid, s_results in by_student.items():
         if len(s_results) < 2:
-            # First-ever attempt has no prior history to learn trend from
             continue
         prior_scores = []
         prior_diffs = []
         for idx, r in enumerate(s_results):
-            att_pairs = diff_by_attempt.get(r.attempt_id, [])
-            avg_diff = float(np.mean([p[0] for p in att_pairs])) if att_pairs else 2.0
+            att_diffs = diff_by_attempt.get(r.attempt_id, [])
+            avg_diff = (sum(att_diffs) / len(att_diffs)) if att_diffs else 2.0
             if idx >= 1:
-                avg_prev = float(np.mean(prior_scores))
-                last_score = float(prior_scores[-1])
-                trend = float(prior_scores[-1] - prior_scores[0]) if len(prior_scores) >= 2 else 0.0
-                participation = float(idx)
-                avg_prior_diff = float(np.mean(prior_diffs)) if prior_diffs else 2.0
+                avg_prev = sum(prior_scores) / len(prior_scores)
+                last_score = prior_scores[-1]
+                trend = (prior_scores[-1] - prior_scores[0]) if len(prior_scores) >= 2 else 0.0
+                avg_prior_diff = (sum(prior_diffs) / len(prior_diffs)) if prior_diffs else 2.0
                 rows.append({
                     "student_id": sid,
                     "subject_id": r.quiz.subject_id if r.quiz else None,
-                    "avg_prev_score": avg_prev,
-                    "last_score": last_score,
-                    "trend": trend,
-                    "participation": participation,
-                    "avg_difficulty": avg_prior_diff,
+                    "avg_prev_score": float(avg_prev),
+                    "last_score": float(last_score),
+                    "trend": float(trend),
+                    "participation": float(idx),
+                    "avg_difficulty": float(avg_prior_diff),
                     "target_score": float(r.percentage),
                 })
             prior_scores.append(float(r.percentage))
             prior_diffs.append(avg_diff)
 
-    return pd.DataFrame(rows)
+    return rows
 
 
 def _student_latest_features(student_id: int) -> dict | None:
@@ -112,10 +170,9 @@ def _student_latest_features(student_id: int) -> dict | None:
         .filter(StudentAnswer.attempt_id.in_(attempt_ids))
         .all()
     )
-    avg_diff = float(np.mean([diff_map.get(d[0], 2.0) for d in ans_diffs])) if ans_diffs else 2.0
-    trend = float(scores[-1] - scores[0]) if len(scores) >= 2 else 0.0
+    avg_diff = (sum(diff_map.get(d[0], 2.0) for d in ans_diffs) / len(ans_diffs)) if ans_diffs else 2.0
+    trend = (scores[-1] - scores[0]) if len(scores) >= 2 else 0.0
 
-    # Topic-wise accuracy for factor context
     topic_acc = (
         db.session.query(
             func.count(StudentAnswer.id).label("cnt"),
@@ -132,8 +189,8 @@ def _student_latest_features(student_id: int) -> dict | None:
     )
 
     return {
-        "avg_prev_score": float(np.mean(scores)),
-        "last_score": float(scores[-1]),
+        "avg_prev_score": sum(scores) / len(scores),
+        "last_score": scores[-1],
         "trend": trend,
         "participation": float(len(scores)),
         "avg_difficulty": avg_diff,
@@ -143,11 +200,12 @@ def _student_latest_features(student_id: int) -> dict | None:
 
 def predict_student_performance(student_id: int, persist: bool = True) -> dict:
     """
-    Train a Scikit-learn RandomForestRegressor on real historical transitions when
-    sufficient training data exists. Otherwise return an honest `insufficient_data` response.
+    Train a Scikit-learn RandomForestRegressor when available and sufficient real training
+    data exists; fall back to pure-Python Ridge Regression on lean serverless hosts.
+    Never fabricates predictions on insufficient data.
     """
     min_records = int(current_app.config.get("ML_MIN_TRAINING_RECORDS", 20))
-    df = _build_training_dataframe()
+    rows = _build_training_rows()
     feature_cols = ["avg_prev_score", "last_score", "trend", "participation", "avg_difficulty"]
 
     student_feats = _student_latest_features(student_id)
@@ -155,7 +213,7 @@ def predict_student_performance(student_id: int, persist: bool = True) -> dict:
         return {
             "status": "insufficient_data",
             "model_name": "RandomForestRegressor (Scikit-learn)",
-            "training_sample_size": len(df),
+            "training_sample_size": len(rows),
             "min_required": min_records,
             "predicted_score_low": None,
             "predicted_score_high": None,
@@ -165,19 +223,19 @@ def predict_student_performance(student_id: int, persist: bool = True) -> dict:
             "factors": [],
         }
 
-    if len(df) < min_records:
-        payload = {
+    if len(rows) < min_records:
+        return {
             "status": "insufficient_data",
             "model_name": "RandomForestRegressor (Scikit-learn)",
-            "training_sample_size": len(df),
+            "training_sample_size": len(rows),
             "min_required": min_records,
             "predicted_score_low": None,
             "predicted_score_high": None,
             "predicted_category": "Insufficient Training Data",
             "risk_level": "unknown",
             "confidence_note": (
-                f"Currently {len(df)} historical attempt-transition record(s) exist; "
-                f"at least {min_records} real records are required to train a reliable Random Forest model. "
+                f"Currently {len(rows)} historical attempt-transition record(s) exist; "
+                f"at least {min_records} real records are required to train a reliable prediction model. "
                 "No fabricated predictions are displayed."
             ),
             "factors": [
@@ -185,12 +243,12 @@ def predict_student_performance(student_id: int, persist: bool = True) -> dict:
                 {"name": "Completed exams", "value": int(student_feats["participation"])},
             ],
         }
-        return payload
 
-    X = df[feature_cols].values.astype(float)
-    y = df["target_score"].values.astype(float)
+    X_list = [[float(r[c]) for c in feature_cols] for r in rows]
+    y_list = [float(r["target_score"]) for r in rows]
+    x_pred_list = [float(student_feats[c]) for c in feature_cols]
 
-    RandomForestRegressor, cross_val_score, sk_err = _load_sklearn()
+    np, RandomForestRegressor, cross_val_score, _sk_err = _load_sklearn()
     label_map = {
         "avg_prev_score": "Previous Exam Average",
         "last_score": "Most Recent Score",
@@ -199,10 +257,12 @@ def predict_student_performance(student_id: int, persist: bool = True) -> dict:
         "avg_difficulty": "Attempted Difficulty Level",
     }
 
-    x_pred = np.array([[float(student_feats[c]) for c in feature_cols]])
-
-    if RandomForestRegressor is not None:
+    if RandomForestRegressor is not None and np is not None:
         model_name = "RandomForestRegressor (Scikit-learn)"
+        X = np.array(X_list, dtype=float)
+        y = np.array(y_list, dtype=float)
+        x_pred = np.array([x_pred_list], dtype=float)
+
         model = RandomForestRegressor(
             n_estimators=120,
             max_depth=6,
@@ -210,33 +270,16 @@ def predict_student_performance(student_id: int, persist: bool = True) -> dict:
             random_state=42,
         )
         model.fit(X, y)
-
-        # Estimate model uncertainty via cross-validation MAE (when enough folds)
-        n_splits = min(5, max(2, len(df) // 5))
+        n_splits = min(5, max(2, len(rows) // 5))
         cv_scores = cross_val_score(model, X, y, cv=n_splits, scoring="neg_mean_absolute_error")
         mae = float(np.mean(-cv_scores))
         pred_point = float(np.clip(model.predict(x_pred)[0], 0.0, 100.0))
         importances = [float(i) for i in model.feature_importances_]
         engine_note = ""
     else:
-        # Honest fallback when scikit-learn's compiled extension is blocked/unavailable on the host
-        model_name = "Ridge Regression (NumPy Fallback)"
-        means = X.mean(axis=0)
-        stds = np.where(X.std(axis=0) > 1e-8, X.std(axis=0), 1.0)
-        Xs = (X - means) / stds
-        xb = np.hstack([np.ones((Xs.shape[0], 1)), Xs])
-        reg = np.eye(xb.shape[1]) * 1.0
-        reg[0, 0] = 0.0
-        w = np.linalg.solve(xb.T @ xb + reg, xb.T @ y)
-
-        preds_train = xb @ w
-        mae = float(np.mean(np.abs(y - preds_train)))
-        xps = np.hstack([np.ones((1, 1)), (x_pred - means) / stds])
-        pred_point = float(np.clip((xps @ w)[0], 0.0, 100.0))
-        raw_imp = np.abs(w[1:])
-        total_imp = float(raw_imp.sum()) or 1.0
-        importances = [float(v / total_imp) for v in raw_imp]
-        engine_note = " (scikit-learn native DLL unavailable on this host; using NumPy Ridge fallback)"
+        model_name = "Ridge Regression (Lightweight Serverless Engine)"
+        pred_point, mae, importances = _ridge_predict_pure_python(X_list, y_list, x_pred_list)
+        engine_note = " (running lightweight Ridge fallback because scikit-learn is unavailable on this runtime)"
 
     margin = round(max(4.0, min(15.0, mae)), 1)
     score_low = round(max(0.0, pred_point - margin), 1)
@@ -260,10 +303,10 @@ def predict_student_performance(student_id: int, persist: bool = True) -> dict:
             "value": formatted,
         })
 
-    if len(df) >= 60:
-        conf_note = f"Moderate-High model coverage ({len(df)} records, MAE +/-{mae:.1f}%).{engine_note} Predictions are estimates, not guarantees."
+    if len(rows) >= 60:
+        conf_note = f"Moderate-High model coverage ({len(rows)} records, MAE +/-{mae:.1f}%).{engine_note} Predictions are estimates, not guarantees."
     else:
-        conf_note = f"Early-stage model ({len(df)} real records, MAE +/-{mae:.1f}%).{engine_note} Accuracy improves as more exams are completed."
+        conf_note = f"Early-stage model ({len(rows)} real records, MAE +/-{mae:.1f}%).{engine_note} Accuracy improves as more exams are completed."
 
     if persist:
         rec = PerformancePrediction(
@@ -276,7 +319,7 @@ def predict_student_performance(student_id: int, persist: bool = True) -> dict:
             risk_level=risk_level,
             confidence_note=conf_note,
             factors_json=json.dumps(factors),
-            training_sample_size=len(df),
+            training_sample_size=len(rows),
         )
         db.session.add(rec)
         db.session.commit()
@@ -284,7 +327,7 @@ def predict_student_performance(student_id: int, persist: bool = True) -> dict:
     return {
         "status": "available",
         "model_name": model_name,
-        "training_sample_size": len(df),
+        "training_sample_size": len(rows),
         "min_required": min_records,
         "predicted_point": round(pred_point, 1),
         "predicted_score_low": score_low,
@@ -299,10 +342,10 @@ def predict_student_performance(student_id: int, persist: bool = True) -> dict:
 
 def get_model_status() -> dict:
     min_records = int(current_app.config.get("ML_MIN_TRAINING_RECORDS", 20))
-    df = _build_training_dataframe()
+    rows = _build_training_rows()
     return {
-        "training_records": len(df),
+        "training_records": len(rows),
         "min_required": min_records,
-        "ready": len(df) >= min_records,
+        "ready": len(rows) >= min_records,
         "model_name": "RandomForestRegressor (Scikit-learn)",
     }
