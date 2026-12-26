@@ -11,6 +11,7 @@ from app.models import (
     Quiz,
     QuizAttempt,
     Result,
+    Student,
     StudentAchievement,
     StudentAnswer,
     StudentConfidence,
@@ -78,12 +79,46 @@ def dashboard():
 @student_required
 def exams():
     student = _get_student()
-    quizzes = Quiz.query.filter_by(status="published").order_by(Quiz.created_at.desc()).all()
+    dept_query = request.args.get("department", "").strip()
+    search_query = request.args.get("q", "").strip()
+
+    query = Quiz.query.join(Subject, Subject.id == Quiz.subject_id).filter(Quiz.status == "published")
+    if dept_query:
+        query = query.filter(Quiz.department.ilike(f"%{dept_query}%"))
+    if search_query:
+        query = query.filter(
+            db.or_(
+                Quiz.title.ilike(f"%{search_query}%"),
+                Subject.name.ilike(f"%{search_query}%"),
+                Quiz.department.ilike(f"%{search_query}%"),
+            )
+        )
+
+    quizzes = query.order_by(Quiz.created_at.desc()).all()
+    available_departments = sorted({
+        *(d[0] for d in db.session.query(Quiz.department).filter(Quiz.status == "published").distinct().all() if d[0]),
+        *(d[0] for d in db.session.query(Student.department).distinct().all() if d[0]),
+    })
     attempts = QuizAttempt.query.filter_by(student_id=student.id).all()
     attempt_map = {}
     for a in attempts:
         attempt_map.setdefault(a.quiz_id, []).append(a)
-    return render_template("student/exams.html", quizzes=quizzes, attempt_map=attempt_map)
+
+    # Latest result per quiz for immediate score display on quiz cards
+    results_map = {}
+    for r in Result.query.filter_by(student_id=student.id).order_by(Result.evaluated_at.asc()).all():
+        results_map[r.quiz_id] = r
+
+    return render_template(
+        "student/exams.html",
+        quizzes=quizzes,
+        attempt_map=attempt_map,
+        results_map=results_map,
+        departments=available_departments,
+        dept_query=dept_query,
+        search_query=search_query,
+        student=student,
+    )
 
 
 @student_bp.route("/exams/<int:quiz_id>/start", methods=["POST"])

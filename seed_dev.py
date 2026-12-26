@@ -271,13 +271,13 @@ def seed():
         # 7. Published Exams (Standard + Adaptive)
         if Quiz.query.count() == 0:
             quizzes_spec = [
-                ("Python Fundamentals Assessment", py_subj, py_qs[:8], False, 15, False, 0.0),
-                ("Python Adaptive Challenge", py_subj, [], True, 15, False, 0.0),
-                ("DBMS Core Concepts Midterm", dbms_subj, dbms_qs[:8], False, 20, True, 0.25),
-                ("Python OOP & Functions Quiz", py_subj, py_qs[6:14], False, 15, False, 0.0),
-                ("DBMS Transactions & SQL Test", dbms_subj, dbms_qs[2:9], False, 15, False, 0.0),
+                ("Python Fundamentals Assessment", py_subj, py_qs[:8], False, 15, False, 0.0, "Computer Science"),
+                ("Python Adaptive Challenge", py_subj, [], True, 15, False, 0.0, "Computer Science"),
+                ("DBMS Core Concepts Midterm", dbms_subj, dbms_qs[:8], False, 20, True, 0.25, "AI & Data Science"),
+                ("Python OOP & Functions Quiz", py_subj, py_qs[6:14], False, 15, False, 0.0, "Computer Science"),
+                ("DBMS Transactions & SQL Test", dbms_subj, dbms_qs[2:9], False, 15, False, 0.0, "AI & Data Science"),
             ]
-            for title, subj, qs, is_ad, dur, neg_en, neg_val in quizzes_spec:
+            for title, subj, qs, is_ad, dur, neg_en, neg_val, dept in quizzes_spec:
                 quiz = Quiz(
                     subject_id=subj.id,
                     created_by=admin_user.id,
@@ -293,6 +293,7 @@ def seed():
                     shuffle_options=True,
                     status="published",
                     target_class="B.Tech Sem 5",
+                    department=dept,
                 )
                 db.session.add(quiz)
                 db.session.flush()

@@ -1,0 +1,113 @@
+{% extends "app_shell.html" %}
+{% block title %}Student Scores{% endblock %}
+{% block page_title %}Student Quiz Scores &amp; Submissions{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.results_csv', quiz_id=filters.quiz_id or '', department=filters.department, q=filters.q) }}" class="btn btn-sm btn-outline-success rounded-pill px-3"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV</a>
+  <a href="{{ url_for('admin.upload_quiz') }}" class="btn btn-sm btn-primary rounded-pill px-3"><i class="bi bi-cloud-upload me-1"></i>Upload Quiz</a>
+{% endblock %}
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="qp-kpi" style="--qp-kpi-accent:linear-gradient(90deg,#2563eb,#60a5fa);">
+      <div class="qp-kpi-label">Total Submissions</div>
+      <div class="qp-kpi-value" data-count-to="{{ summary.total }}">{{ summary.total }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="qp-kpi" style="--qp-kpi-accent:linear-gradient(90deg,#4f46e5,#818cf8);">
+      <div class="qp-kpi-label">Filtered Average</div>
+      <div class="qp-kpi-value text-primary" data-count-to="{{ summary.avg_pct }}" data-count-suffix="%">{{ summary.avg_pct }}%</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="qp-kpi" style="--qp-kpi-accent:linear-gradient(90deg,#10b981,#34d399);">
+      <div class="qp-kpi-label">Passed Attempts</div>
+      <div class="qp-kpi-value text-success" data-count-to="{{ summary.pass_count }}">{{ summary.pass_count }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Search & Filters -->
+<div class="qp-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1">Search Student Name / Roll No / Quiz</label>
+      <input name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="e.g. Aarav Sharma or CS2201">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Department</label>
+      <select name="department" class="form-select form-select-sm">
+        <option value="">All Departments</option>
+        {% for d in departments %}<option value="{{ d }}" {% if filters.department == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Quiz / Examination</label>
+      <select name="quiz_id" class="form-select form-select-sm">
+        <option value="">All Quizzes</option>
+        {% for q in quizzes %}<option value="{{ q.id }}" {% if filters.quiz_id == q.id %}selected{% endif %}>{{ q.title }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button class="btn btn-sm btn-primary flex-grow-1">Filter</button>
+      <a href="{{ url_for('admin.results') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- Results Table -->
+<div class="qp-card p-4">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Student Name</th>
+          <th>Department</th>
+          <th>Quiz</th>
+          <th>Score</th>
+          <th>%</th>
+          <th>Correct / Wrong</th>
+          <th>Status</th>
+          <th>Submitted</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in results %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              {% set parts = r.student.user.full_name.split() %}
+              <div class="qp-avatar" style="width:32px;height:32px;font-size:0.72rem;">{{ (parts[0][0] ~ (parts[-1][0] if parts|length > 1 else ''))|upper }}</div>
+              <div>
+                <a href="{{ url_for('admin.student_detail', student_id=r.student.id) }}" class="fw-semibold text-decoration-none">{{ r.student.user.full_name }}</a>
+                <div style="font-size:0.72rem;" class="text-muted">{{ r.student.roll_number or r.student.user.email }}</div>
+              </div>
+            </div>
+          </td>
+          <td class="small">
+            <div>{{ r.student.department or '—' }}</div>
+            {% if r.student.semester %}<span class="text-muted" style="font-size:0.72rem;">Sem {{ r.student.semester }}</span>{% endif %}
+          </td>
+          <td class="small">
+            <div class="fw-semibold">{{ r.quiz.title }}</div>
+            {% if r.quiz.department %}<span class="badge badge-soft-indigo" style="font-size:0.68rem;">{{ r.quiz.department }}</span>{% endif %}
+          </td>
+          <td class="fw-bold tabular">{{ r.score }} / {{ r.max_score }}</td>
+          <td>
+            <span class="fw-bold tabular {{ 'text-success' if r.passed else 'text-danger' }}">{{ r.percentage }}%</span>
+          </td>
+          <td class="small tabular">
+            <span class="text-success fw-semibold">{{ r.correct_count }} ✓</span> /
+            <span class="text-danger fw-semibold">{{ r.wrong_count }} ✗</span>
+          </td>
+          <td><span class="badge rounded-pill {{ 'badge-soft-success' if r.passed else 'badge-soft-danger' }}">{{ 'Passed' if r.passed else 'Needs Review' }}</span></td>
+          <td class="small text-muted text-nowrap">{{ r.evaluated_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-5"><i class="bi bi-clipboard-x fs-1 d-block mb-2"></i>No student scores match your filter yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -13,7 +13,12 @@ def login():
     if current_user.is_authenticated:
         return redirect(dashboard_url_for(current_user))
 
+    portal = request.args.get("role", "student").lower()
+    if portal not in ("student", "faculty"):
+        portal = "student"
+
     if request.method == "POST":
+        portal = request.form.get("portal", "student").lower()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         remember = bool(request.form.get("remember"))
@@ -21,10 +26,15 @@ def login():
         user = User.query.filter_by(email=email).first()
         if not user or not user.check_password(password):
             flash("Invalid email or password.", "danger")
-            return render_template("auth/login.html", email=email), 401
+            return render_template("auth/login.html", email=email, portal=portal), 401
         if not user.is_active:
             flash("Your account has been deactivated. Contact an administrator.", "warning")
-            return render_template("auth/login.html", email=email), 403
+            return render_template("auth/login.html", email=email, portal=portal), 403
+
+        if portal == "faculty" and not user.is_admin:
+            flash("This account is a Student account. Signing you into your Student Learning Hub.", "info")
+        elif portal == "student" and user.is_admin:
+            flash("Signed in as Faculty / Admin.", "info")
 
         user.last_login_at = datetime.now(timezone.utc)
         db.session.commit()
@@ -36,7 +46,7 @@ def login():
             return redirect(next_page)
         return redirect(dashboard_url_for(user))
 
-    return render_template("auth/login.html")
+    return render_template("auth/login.html", portal=portal)
 
 
 @auth_bp.route("/register", methods=["GET", "POST"])

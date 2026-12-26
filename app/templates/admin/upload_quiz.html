@@ -1,0 +1,107 @@
+{% extends "app_shell.html" %}
+{% block title %}Upload Quiz{% endblock %}
+{% block page_title %}Upload Quiz (CSV / JSON){% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.download_quiz_sample_csv') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3"><i class="bi bi-download me-1"></i>Sample CSV Template</a>
+{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="qp-card p-4 p-md-5">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="qp-icon-box"><i class="bi bi-cloud-arrow-up-fill"></i></div>
+        <div>
+          <h5 class="fw-bold mb-0">Upload &amp; Publish a Quiz</h5>
+          <div class="small text-muted">Assign a department so students can search and attend it immediately.</div>
+        </div>
+      </div>
+
+      <form method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Quiz Title</label>
+            <input name="title" class="form-control" placeholder="e.g. Data Structures Unit 1 Quiz" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Department</label>
+            <input name="department" list="deptList" class="form-control" placeholder="e.g. Computer Science" required>
+            <datalist id="deptList">
+              {% for d in departments %}<option value="{{ d }}">{% endfor %}
+            </datalist>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Target Class / Semester (Optional)</label>
+            <input name="target_class" class="form-control" placeholder="e.g. B.Tech Sem 5">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Existing Subject</label>
+            <select name="subject_id" class="form-select">
+              <option value="">— Or create new subject &rarr; —</option>
+              {% for s in subjects %}<option value="{{ s.id }}">{{ s.code }} — {{ s.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">New Subject Name (Optional)</label>
+            <input name="new_subject_name" class="form-control" placeholder="e.g. Data Structures">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Duration (Minutes)</label>
+            <input type="number" name="duration_minutes" min="1" value="20" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Passing Percentage (%)</label>
+            <input type="number" name="passing_percentage" min="0" max="100" value="40" class="form-control">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Instructions / Description</label>
+            <textarea name="description" rows="2" class="form-control" placeholder="Optional instructions shown before starting"></textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Quiz File (.csv or .json)</label>
+            <div class="p-4 rounded-4 border border-2 text-center" style="border-style:dashed!important;background:var(--qp-surface-alt);">
+              <i class="bi bi-file-earmark-spreadsheet fs-1 text-primary d-block mb-2"></i>
+              <input type="file" name="quiz_file" accept=".csv,.json" class="form-control" required>
+              <div class="form-text mt-2">Max 5 MB &bull; Columns: <code>question, option_a, option_b, option_c, option_d, correct</code></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+          <button type="submit" class="btn btn-primary btn-lg rounded-pill px-4"><i class="bi bi-cloud-upload me-1"></i>Upload &amp; Publish Quiz</button>
+          <a href="{{ url_for('admin.create_exam') }}" class="btn btn-outline-secondary rounded-pill px-4">Create Manually Instead</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="qp-card p-4 mb-4">
+      <h6 class="fw-bold mb-2"><i class="bi bi-file-earmark-text text-primary me-1"></i> CSV Format Guide</h6>
+      <p class="small text-muted mb-2">Required columns: <code>question, option_a, option_b, correct</code>. Optional: <code>option_c, option_d, marks, difficulty, topic, explanation</code>.</p>
+      <pre class="p-3 rounded-3 small mb-3" style="background:#0f172a;color:#e2e8f0;overflow-x:auto;">question,option_a,option_b,option_c,option_d,correct,marks,difficulty,topic
+"LIFO structure?",Queue,Stack,List,Tree,B,1,easy,Stacks
+"Binary search?",O(n),O(log n),O(n^2),O(1),B,2,medium,Searching</pre>
+      <a href="{{ url_for('admin.download_quiz_sample_csv') }}" class="btn btn-sm btn-outline-primary w-100 rounded-pill"><i class="bi bi-download me-1"></i>Download Ready-Made CSV Template</a>
+    </div>
+
+    <div class="qp-card p-4">
+      <h6 class="fw-bold mb-2"><i class="bi bi-braces text-indigo me-1" style="color:#4f46e5"></i> JSON Format Guide</h6>
+      <pre class="p-3 rounded-3 small mb-0" style="background:#0f172a;color:#e2e8f0;overflow-x:auto;">[
+  {
+    "question": "LIFO structure?",
+    "option_a": "Queue",
+    "option_b": "Stack",
+    "option_c": "List",
+    "option_d": "Tree",
+    "correct": "B",
+    "marks": 1,
+    "difficulty": "easy",
+    "topic": "Stacks",
+    "explanation": "Stack pops the last pushed item."
+  }
+]</pre>
+    </div>
+  </div>
+</div>
+{% endblock %}

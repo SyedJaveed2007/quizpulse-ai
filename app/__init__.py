@@ -66,5 +66,14 @@ def create_app(config_name: str = "development") -> Flask:
 
     with app.app_context():
         db.create_all()
+        # Safe lightweight migration: ensure quizzes.department exists on older local DBs
+        from sqlalchemy import inspect, text
+        try:
+            cols = [c["name"] for c in inspect(db.engine).get_columns("quizzes")]
+            if "department" not in cols:
+                db.session.execute(text("ALTER TABLE quizzes ADD COLUMN department VARCHAR(100)"))
+                db.session.commit()
+        except Exception:
+            db.session.rollback()
 
     return app

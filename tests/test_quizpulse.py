@@ -286,3 +286,75 @@ def test_pdf_report_generation(app):
         buf = generate_student_report_pdf(stu, [], {"status": "insufficient_data", "confidence_note": "More data needed."}, {"counts": {}, "calibration_score": 0, "summary": ""}, {"confirmed_misconceptions": []})
         data = buf.getvalue()
         assert data.startswith(b"%PDF")
+
+
+def test_faculty_upload_quiz_student_dept_search_and_scores(client, app):
+    import io
+    with app.app_context():
+        _create_user("admin", "fac@test.local", name="Prof. Sharma")
+        stu_user = _create_user("student", "ece@test.local", name="Kiran Kumar")
+        stu_user.student_profile.department = "Electronics & Communication"
+        db.session.commit()
+
+    # 1. Faculty logs in via Faculty portal and uploads a CSV quiz
+    client.post("/auth/login", data={"portal": "faculty", "email": "fac@test.local", "password": "StrongPass123!"})
+    csv_data = (
+        "question,option_a,option_b,option_c,option_d,correct,marks,difficulty,topic,explanation\n"
+        "What is Ohm's Law?,V=IR,V=I/R,P=VI,Q=CV,A,2,easy,Circuits,Voltage equals current times resistance.\n"
+        "SI unit of capacitance?,Henry,Farad,Ohm,Volt,B,2,medium,Circuits,Capacitance is measured in Farads.\n"
+    )
+    upload_resp = client.post(
+        "/admin/exams/upload",
+        data={
+            "title": "ECE Basics Quiz",
+            "department": "Electronics & Communication",
+            "new_subject_name": "Basic Electronics",
+            "duration_minutes": "15",
+            "passing_percentage": "50",
+            "quiz_file": (io.BytesIO(csv_data.encode("utf-8")), "ece.csv"),
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert upload_resp.status_code == 200
+    assert b"ECE Basics Quiz" in upload_resp.data
+
+    # 2. Student logs out/in, searches by department, attends quiz, views score
+    client.post("/auth/logout")
+    client.post("/auth/login", data={"portal": "student", "email": "ece@test.local", "password": "StrongPass123!"})
+    search_resp = client.get("/student/exams?department=Electronics")
+    assert search_resp.status_code == 200
+    assert b"ECE Basics Quiz" in search_resp.data
+
+    # Search another department -> should NOT show ECE quiz
+    miss_resp = client.get("/student/exams?department=Mechanical")
+    assert b"ECE Basics Quiz" not in miss_resp.data
+
+    # Attend & score 100% (4/4)
+    with app.app_context():
+        quiz = Quiz.query.filter_by(title="ECE Basics Quiz").first()
+        stu = User.query.filter_by(email="ece@test.local").first().student_profile
+        att = start_or_resume_attempt(quiz, stu)
+        for qq in quiz.quiz_questions.all():
+            save_student_answer(att, qq.question_id, qq.question.correct_option.id, confidence="high")
+        res = finalize_attempt(att)
+        assert res.percentage == 100.0
+        assert res.score == 4.0
+
+    # Score appears right on student's quiz card
+    after_resp = client.get("/student/exams?department=Electronics")
+    assert b"100.0%" in after_resp.data
+
+    # 3. Faculty checks /admin/results and sees student's FULL NAME + score
+    client.post("/auth/logout")
+    client.post("/auth/login", data={"portal": "faculty", "email": "fac@test.local", "password": "StrongPass123!"})
+    fac_results = client.get("/admin/results?department=Electronics")
+    assert fac_results.status_code == 200
+    assert b"Kiran Kumar" in fac_results.data
+    assert b"ECE Basics Quiz" in fac_results.data
+    assert b"100.0%" in fac_results.data
+
+    # CSV export also contains student's name
+    csv_resp = client.get("/admin/results.csv?department=Electronics")
+    assert csv_resp.status_code == 200
+    assert b"Kiran Kumar" in csv_resp.data

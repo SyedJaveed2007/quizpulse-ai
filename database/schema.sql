@@ -147,9 +147,11 @@ CREATE TABLE quizzes (
     expires_at TIMESTAMP NULL,
     status ENUM('draft', 'published', 'closed') NOT NULL DEFAULT 'published',
     target_class VARCHAR(80) NULL,
+    department VARCHAR(100) NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_quizzes_subject_status (subject_id, status),
+    INDEX idx_quizzes_department (department),
     CONSTRAINT fk_quiz_subject FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
     CONSTRAINT fk_quiz_creator FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;

@@ -1,4 +1,7 @@
-from flask import Blueprint, flash, redirect, render_template, request, send_file, session, url_for
+import csv
+import io
+import json
+from flask import Blueprint, Response, flash, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import func
 from app.extensions import db
@@ -364,6 +367,16 @@ def exams():
 def create_exam():
     subjects = Subject.query.order_by(Subject.name).all()
     approved_questions = Question.query.filter_by(status="approved").order_by(Question.subject_id, Question.difficulty).all()
+    departments = sorted({
+        *(d[0] for d in db.session.query(Student.department).distinct().all() if d[0]),
+        *(d[0] for d in db.session.query(Quiz.department).distinct().all() if d[0]),
+        "Computer Science",
+        "AI & Data Science",
+        "Electronics & Communication",
+        "Mechanical Engineering",
+        "Civil Engineering",
+        "Information Technology",
+    })
 
     if request.method == "POST":
         title = request.form.get("title", "").strip()
@@ -378,15 +391,16 @@ def create_exam():
         shuffle_q = bool(request.form.get("shuffle_questions"))
         shuffle_o = bool(request.form.get("shuffle_options"))
         target_class = request.form.get("target_class", "").strip() or None
+        department = request.form.get("department", "").strip() or None
         selected_qids = request.form.getlist("question_ids", type=int)
 
         if not title or not subject_id:
             flash("Exam title and subject are required.", "danger")
-            return render_template("admin/exam_form.html", subjects=subjects, questions=approved_questions)
+            return render_template("admin/exam_form.html", subjects=subjects, questions=approved_questions, departments=departments)
 
         if not is_adaptive and not selected_qids:
             flash("Select at least one approved question, or enable Adaptive Mode.", "danger")
-            return render_template("admin/exam_form.html", subjects=subjects, questions=approved_questions)
+            return render_template("admin/exam_form.html", subjects=subjects, questions=approved_questions, departments=departments)
 
         quiz = Quiz(
             subject_id=subject_id,
@@ -402,6 +416,7 @@ def create_exam():
             shuffle_questions=shuffle_q,
             shuffle_options=shuffle_o,
             target_class=target_class,
+            department=department,
             status="published",
         )
         db.session.add(quiz)
@@ -412,12 +427,19 @@ def create_exam():
                 db.session.add(QuizQuestion(quiz_id=quiz.id, question_id=qid, question_order=order))
         quiz.recalculate_total_marks()
 
-        # Notify students
-        for s in Student.query.all():
+        # Notify students (filtered by department if set)
+        target_students = (
+            Student.query.filter(Student.department.ilike(f"%{department}%")).all()
+            if department
+            else Student.query.all()
+        )
+        for s in target_students:
             push_notification(
                 s.user_id,
                 f"New Exam: {quiz.title}",
-                f"{'Adaptive' if is_adaptive else 'Timed'} exam ({duration} min) is now available.",
+                f"{'Adaptive' if is_adaptive else 'Timed'} exam ({duration} min)"
+                + (f" for {department}" if department else "")
+                + " is now available.",
                 category="info",
                 link_url="/student/exams",
             )
@@ -425,7 +447,302 @@ def create_exam():
         flash(f"Examination '{quiz.title}' published!", "success")
         return redirect(url_for("admin.exams"))
 
-    return render_template("admin/exam_form.html", subjects=subjects, questions=approved_questions)
+    return render_template("admin/exam_form.html", subjects=subjects, questions=approved_questions, departments=departments)
+
+
+@admin_bp.route("/exams/upload/sample.csv")
+@login_required
+@admin_required
+def download_quiz_sample_csv():
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["question", "option_a", "option_b", "option_c", "option_d", "correct", "marks", "difficulty", "topic", "explanation"])
+    writer.writerow([
+        "Which data structure follows LIFO (Last In First Out)?",
+        "Queue",
+        "Stack",
+        "Linked List",
+        "Tree",
+        "B",
+        "1",
+        "easy",
+        "Stacks & Queues",
+        "A stack pushes and pops elements from the top (LIFO).",
+    ])
+    writer.writerow([
+        "What is the time complexity of binary search on a sorted array?",
+        "O(n)",
+        "O(log n)",
+        "O(n log n)",
+        "O(1)",
+        "B",
+        "2",
+        "medium",
+        "Searching",
+        "Binary search halves the search space on every step.",
+    ])
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=quizpulse_upload_template.csv"},
+    )
+
+
+@admin_bp.route("/exams/upload", methods=["GET", "POST"])
+@login_required
+@admin_required
+def upload_quiz():
+    subjects = Subject.query.order_by(Subject.name).all()
+    departments = sorted({
+        *(d[0] for d in db.session.query(Student.department).distinct().all() if d[0]),
+        *(d[0] for d in db.session.query(Quiz.department).distinct().all() if d[0]),
+        "Computer Science",
+        "AI & Data Science",
+        "Electronics & Communication",
+        "Mechanical Engineering",
+        "Civil Engineering",
+        "Information Technology",
+    })
+
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()
+        department = request.form.get("department", "").strip()
+        target_class = request.form.get("target_class", "").strip() or None
+        subject_id = request.form.get("subject_id", type=int)
+        new_subject_name = request.form.get("new_subject_name", "").strip()
+        duration = max(1, request.form.get("duration_minutes", type=int) or 20)
+        passing_pct = max(0.0, min(100.0, float(request.form.get("passing_percentage", 40) or 40)))
+        description = request.form.get("description", "").strip()
+        uploaded = request.files.get("quiz_file")
+
+        if not title or not department:
+            flash("Quiz title and department are required.", "danger")
+            return render_template("admin/upload_quiz.html", subjects=subjects, departments=departments), 400
+        if not uploaded or not uploaded.filename:
+            flash("Please choose a CSV or JSON file to upload.", "danger")
+            return render_template("admin/upload_quiz.html", subjects=subjects, departments=departments), 400
+
+        # Resolve subject (existing or newly typed)
+        subj = Subject.query.get(subject_id) if subject_id else None
+        if not subj and new_subject_name:
+            code_base = "".join(ch for ch in new_subject_name.upper() if ch.isalnum())[:6] or "SUBJ"
+            code = code_base
+            suffix = 1
+            while Subject.query.filter_by(code=code).first():
+                suffix += 1
+                code = f"{code_base}{suffix}"
+            subj = Subject(code=code, name=new_subject_name, description=f"Uploaded for {department}", created_by=current_user.id)
+            db.session.add(subj)
+            db.session.flush()
+        if not subj:
+            flash("Please select an existing subject or enter a new subject name.", "danger")
+            return render_template("admin/upload_quiz.html", subjects=subjects, departments=departments), 400
+
+        # Parse CSV or JSON
+        fname = uploaded.filename.lower()
+        try:
+            raw_text = uploaded.read().decode("utf-8-sig")
+            rows = []
+            if fname.endswith(".json"):
+                parsed = json.loads(raw_text)
+                if not isinstance(parsed, list):
+                    raise ValueError("JSON file must contain an array of question objects.")
+                rows = parsed
+            elif fname.endswith(".csv"):
+                reader = csv.DictReader(io.StringIO(raw_text))
+                for r in reader:
+                    rows.append({(k or "").strip().lower(): (v or "").strip() for k, v in r.items()})
+            else:
+                raise ValueError("Only .csv or .json files are supported.")
+        except Exception as exc:
+            flash(f"Could not parse uploaded file: {exc}", "danger")
+            return render_template("admin/upload_quiz.html", subjects=subjects, departments=departments), 400
+
+        # Validate & create questions
+        topic_cache = {t.name.lower(): t for t in Topic.query.filter_by(subject_id=subj.id).all()}
+        created_questions = []
+        for idx, row in enumerate(rows, start=1):
+            q_text = str(row.get("question") or row.get("question_text") or "").strip()
+            opt_a = str(row.get("option_a") or row.get("a") or "").strip()
+            opt_b = str(row.get("option_b") or row.get("b") or "").strip()
+            opt_c = str(row.get("option_c") or row.get("c") or "").strip()
+            opt_d = str(row.get("option_d") or row.get("d") or "").strip()
+            correct = str(row.get("correct") or row.get("answer") or "A").strip().upper()
+            if not q_text or not opt_a or not opt_b:
+                continue
+
+            topic_name = str(row.get("topic") or "General").strip() or "General"
+            topic = topic_cache.get(topic_name.lower())
+            if not topic:
+                topic = Topic(subject_id=subj.id, name=topic_name[:120], description=f"Imported with quiz: {title}", level_order=len(topic_cache) + 1)
+                db.session.add(topic)
+                db.session.flush()
+                topic_cache[topic_name.lower()] = topic
+
+            diff = str(row.get("difficulty") or "medium").strip().lower()
+            if diff not in ("easy", "medium", "hard"):
+                diff = "medium"
+            try:
+                marks = max(0.5, float(row.get("marks") or 1))
+            except (ValueError, TypeError):
+                marks = 1.0
+            expl = str(row.get("explanation") or "").strip() or None
+
+            q = Question(
+                subject_id=subj.id,
+                topic_id=topic.id,
+                created_by=current_user.id,
+                question_text=q_text,
+                question_type="mcq",
+                difficulty=diff,
+                marks=marks,
+                explanation=expl,
+                source="manual",
+                status="approved",
+            )
+            q.update_hash()
+            db.session.add(q)
+            db.session.flush()
+
+            opts = [("A", opt_a), ("B", opt_b)]
+            if opt_c:
+                opts.append(("C", opt_c))
+            if opt_d:
+                opts.append(("D", opt_d))
+            valid_labels = {lbl for lbl, _ in opts}
+            if correct not in valid_labels:
+                correct = "A"
+            for lbl, otext in opts:
+                db.session.add(QuestionOption(
+                    question_id=q.id,
+                    option_label=lbl,
+                    option_text=otext,
+                    is_correct=(lbl == correct),
+                ))
+            created_questions.append(q)
+
+        if not created_questions:
+            db.session.rollback()
+            flash("No valid questions were found in the uploaded file. Check the sample CSV template.", "danger")
+            return render_template("admin/upload_quiz.html", subjects=subjects, departments=departments), 400
+
+        quiz = Quiz(
+            subject_id=subj.id,
+            created_by=current_user.id,
+            title=title,
+            description=description or f"Uploaded quiz for {department}.",
+            duration_minutes=duration,
+            passing_percentage=passing_pct,
+            shuffle_questions=True,
+            shuffle_options=True,
+            target_class=target_class,
+            department=department,
+            status="published",
+        )
+        db.session.add(quiz)
+        db.session.flush()
+        for order, q in enumerate(created_questions, start=1):
+            db.session.add(QuizQuestion(quiz_id=quiz.id, question_id=q.id, question_order=order))
+        quiz.recalculate_total_marks()
+
+        for s in Student.query.filter(Student.department.ilike(f"%{department}%")).all():
+            push_notification(
+                s.user_id,
+                f"New {department} Quiz: {quiz.title}",
+                f"{len(created_questions)} question(s) • {duration} min. Attend now!",
+                category="info",
+                link_url="/student/exams",
+            )
+        db.session.commit()
+        flash(f"Uploaded and published '{quiz.title}' ({len(created_questions)} questions) for {department}!", "success")
+        return redirect(url_for("admin.exams"))
+
+    return render_template("admin/upload_quiz.html", subjects=subjects, departments=departments)
+
+
+def _filtered_results_query():
+    quiz_id = request.args.get("quiz_id", type=int)
+    department = request.args.get("department", "").strip()
+    search = request.args.get("q", "").strip()
+
+    query = (
+        Result.query
+        .join(Student, Student.id == Result.student_id)
+        .join(User, User.id == Student.user_id)
+        .join(Quiz, Quiz.id == Result.quiz_id)
+    )
+    if quiz_id:
+        query = query.filter(Result.quiz_id == quiz_id)
+    if department:
+        query = query.filter(
+            db.or_(
+                Student.department.ilike(f"%{department}%"),
+                Quiz.department.ilike(f"%{department}%"),
+            )
+        )
+    if search:
+        query = query.filter(
+            db.or_(
+                User.full_name.ilike(f"%{search}%"),
+                Student.roll_number.ilike(f"%{search}%"),
+                Quiz.title.ilike(f"%{search}%"),
+            )
+        )
+    return query.order_by(Result.evaluated_at.desc()), {"quiz_id": quiz_id, "department": department, "q": search}
+
+
+@admin_bp.route("/results")
+@login_required
+@admin_required
+def results():
+    query, filters = _filtered_results_query()
+    rows = query.all()
+    quizzes = Quiz.query.order_by(Quiz.title).all()
+    departments = sorted({
+        *(d[0] for d in db.session.query(Student.department).distinct().all() if d[0]),
+        *(d[0] for d in db.session.query(Quiz.department).distinct().all() if d[0]),
+    })
+    avg_pct = round(sum(r.percentage for r in rows) / len(rows), 1) if rows else 0.0
+    pass_count = sum(1 for r in rows if r.passed)
+    return render_template(
+        "admin/results.html",
+        results=rows,
+        quizzes=quizzes,
+        departments=departments,
+        filters=filters,
+        summary={"total": len(rows), "avg_pct": avg_pct, "pass_count": pass_count},
+    )
+
+
+@admin_bp.route("/results.csv")
+@login_required
+@admin_required
+def results_csv():
+    query, _ = _filtered_results_query()
+    rows = query.all()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Student Name", "Roll Number", "Student Department", "Quiz Title", "Quiz Department", "Score", "Max Score", "Percentage", "Correct", "Wrong", "Status", "Submitted At"])
+    for r in rows:
+        writer.writerow([
+            r.student.user.full_name,
+            r.student.roll_number or "",
+            r.student.department or "",
+            r.quiz.title if r.quiz else "",
+            (r.quiz.department or "") if r.quiz else "",
+            r.score,
+            r.max_score,
+            r.percentage,
+            r.correct_count,
+            r.wrong_count,
+            "Passed" if r.passed else "Needs Review",
+            r.evaluated_at.strftime("%Y-%m-%d %H:%M") if r.evaluated_at else "",
+        ])
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=quizpulse_student_scores.csv"},
+    )
 
 
 @admin_bp.route("/exams/<int:quiz_id>/toggle", methods=["POST"])

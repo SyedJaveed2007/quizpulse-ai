@@ -1,41 +1,104 @@
 {% extends "app_shell.html" %}
 {% block title %}Examinations{% endblock %}
-{% block page_title %}Available Examinations{% endblock %}
+{% block page_title %}Search &amp; Attend Quizzes{% endblock %}
 {% block content %}
+<!-- Department Search Bar -->
+<div class="qp-card p-4 mb-4">
+  <form method="get" class="row g-3 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold mb-1"><i class="bi bi-building text-primary me-1"></i>Search by Department</label>
+      <input name="department" list="studentDeptList" value="{{ dept_query }}" class="form-control" placeholder="Type department (e.g. Computer Science, AI & Data Science)">
+      <datalist id="studentDeptList">
+        {% for d in departments %}<option value="{{ d }}">{% endfor %}
+      </datalist>
+    </div>
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold mb-1"><i class="bi bi-search text-primary me-1"></i>Search Quiz Title or Subject</label>
+      <input name="q" value="{{ search_query }}" class="form-control" placeholder="e.g. Python, DBMS, Midterm...">
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary flex-grow-1 rounded-pill">Search</button>
+      {% if dept_query or search_query %}
+        <a href="{{ url_for('student.exams') }}" class="btn btn-outline-secondary rounded-pill" title="Clear"><i class="bi bi-x-lg"></i></a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if departments %}
+  <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top">
+    <span class="small text-muted fw-semibold">Quick filter:</span>
+    <a href="{{ url_for('student.exams') }}" class="badge rounded-pill text-decoration-none px-3 py-2 {{ 'bg-primary text-white' if not dept_query else 'bg-light text-dark border' }}">All Departments</a>
+    {% for d in departments %}
+      <a href="{{ url_for('student.exams', department=d) }}" class="badge rounded-pill text-decoration-none px-3 py-2 {{ 'bg-primary text-white' if dept_query|lower == d|lower else 'badge-soft-indigo' }}">{{ d }}</a>
+    {% endfor %}
+    {% if student.department %}
+      <a href="{{ url_for('student.exams', department=student.department) }}" class="small ms-auto fw-semibold text-decoration-none">
+        <i class="bi bi-funnel-fill me-1"></i>My Dept ({{ student.department }})
+      </a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- Quiz Cards -->
 <div class="row g-4">
   {% for q in quizzes %}
   {% set my_atts = attempt_map.get(q.id, []) %}
   {% set in_prog = my_atts | selectattr('status', 'equalto', 'in_progress') | list %}
   {% set completed = my_atts | selectattr('status', 'in', ['submitted', 'auto_submitted']) | list %}
+  {% set latest_res = results_map.get(q.id) %}
   <div class="col-md-6 col-xl-4">
-    <div class="qp-card p-4 h-100 d-flex flex-column">
-      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-        <span class="badge badge-soft-info">{{ q.subject.code }}</span>
+    <div class="qp-card qp-spotlight p-4 h-100 d-flex flex-column">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+        <div class="d-flex flex-wrap gap-1">
+          <span class="badge badge-soft-info">{{ q.subject.code }}</span>
+          {% if q.department %}
+            <span class="badge badge-soft-indigo"><i class="bi bi-building me-1"></i>{{ q.department }}</span>
+          {% else %}
+            <span class="badge bg-light text-dark border">All Depts</span>
+          {% endif %}
+        </div>
         {% if q.is_adaptive %}
-          <span class="badge badge-soft-indigo"><i class="bi bi-sliders me-1"></i>Adaptive</span>
+          <span class="badge badge-soft-warning"><i class="bi bi-sliders me-1"></i>Adaptive</span>
         {% endif %}
       </div>
+
       <h5 class="fw-bold mb-1">{{ q.title }}</h5>
-      <p class="small text-muted flex-grow-1">{{ q.description or q.subject.name }}</p>
+      <p class="small text-muted flex-grow-1 mb-3">{{ q.description or q.subject.name }}</p>
+
+      {% if latest_res %}
+      <div class="p-2 px-3 rounded-3 mb-3 d-flex justify-content-between align-items-center {{ 'bg-success-subtle text-success-emphasis' if latest_res.passed else 'bg-danger-subtle text-danger-emphasis' }}">
+        <span class="small fw-semibold"><i class="bi bi-award-fill me-1"></i>Your Score</span>
+        <span class="fw-bold tabular">{{ latest_res.score }}/{{ latest_res.max_score }} ({{ latest_res.percentage }}%)</span>
+      </div>
+      {% endif %}
+
       <div class="small text-secondary mb-3 d-flex flex-wrap gap-3">
         <span><i class="bi bi-clock me-1"></i>{{ q.duration_minutes }} min</span>
         <span><i class="bi bi-list-check me-1"></i>{{ q.question_count }} Qs</span>
         <span><i class="bi bi-award me-1"></i>{{ q.total_marks }} marks</span>
         {% if q.negative_marking_enabled %}<span class="text-danger">-{{ q.negative_marks_per_wrong }} wrong</span>{% endif %}
       </div>
+
       <div class="d-flex gap-2">
         <form method="post" action="{{ url_for('student.start_exam', quiz_id=q.id) }}" class="flex-grow-1">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="btn btn-primary w-100">{{ 'Resume Attempt' if in_prog else 'Start Exam' }}</button>
+          <button class="btn btn-primary w-100 rounded-pill">{{ 'Resume Quiz' if in_prog else ('Retake Quiz' if completed else 'Attend Quiz') }}</button>
         </form>
         {% if completed %}
-          <a href="{{ url_for('student.view_result', attempt_id=completed[-1].id) }}" class="btn btn-outline-secondary">Result</a>
+          <a href="{{ url_for('student.view_result', attempt_id=completed[-1].id) }}" class="btn btn-outline-secondary rounded-pill">View Score</a>
         {% endif %}
       </div>
     </div>
   </div>
   {% else %}
-  <div class="col-12"><div class="qp-card p-5 text-center text-muted">No examinations are published right now.</div></div>
+  <div class="col-12">
+    <div class="qp-card p-5 text-center text-muted">
+      <i class="bi bi-search fs-1 d-block mb-2"></i>
+      No published quizzes match your search{% if dept_query %} for department <strong>"{{ dept_query }}"</strong>{% endif %}.
+      <div class="mt-3"><a href="{{ url_for('student.exams') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3">Show All Quizzes</a></div>
+    </div>
+  </div>
   {% endfor %}
 </div>
 {% endblock %}

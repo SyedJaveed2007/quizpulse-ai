@@ -50,11 +50,11 @@
           QuizPulse AI unites adaptive examinations, honest performance predictions, interactive NetworkX knowledge graphs, misconception clustering, and live multiplayer quiz battles in one modern workspace.
         </p>
         <div class="d-flex flex-wrap gap-3 mb-4">
-          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg px-4 rounded-pill">
-            Start Learning Free <i class="bi bi-arrow-right ms-1"></i>
+          <a href="{{ url_for('auth.login', role='student') }}" class="btn btn-primary btn-lg px-4 rounded-pill">
+            <i class="bi bi-mortarboard-fill me-1"></i> Student Login
           </a>
-          <a href="#demo" class="btn btn-outline-light btn-lg px-4 rounded-pill">
-            <i class="bi bi-play-circle me-1"></i> Try Interactive Demo
+          <a href="{{ url_for('auth.login', role='faculty') }}" class="btn btn-outline-light btn-lg px-4 rounded-pill">
+            <i class="bi bi-person-badge-fill me-1"></i> Faculty Login
           </a>
         </div>
         <div class="d-flex flex-wrap gap-3 small" style="color:#94a3b8;">

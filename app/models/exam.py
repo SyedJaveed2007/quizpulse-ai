@@ -29,6 +29,7 @@ class Quiz(db.Model):
     expires_at = db.Column(db.DateTime, nullable=True)
     status = db.Column(db.String(20), default="published", nullable=False, index=True)  # draft, published, closed
     target_class = db.Column(db.String(80), nullable=True)
+    department = db.Column(db.String(100), nullable=True, index=True)
     created_at = db.Column(db.DateTime, default=utcnow)
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 

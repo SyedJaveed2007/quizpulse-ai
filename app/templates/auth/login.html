@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Sign In{% endblock %}
+{% block title %}Sign In — {{ 'Faculty Portal' if portal == 'faculty' else 'Student Portal' }}{% endblock %}
 {% block body %}
 <div class="qp-auth-wrap row g-0">
   <!-- Left Showcase Panel -->
@@ -16,20 +16,20 @@
     </div>
 
     <div class="position-relative my-auto py-4" style="max-width:460px;">
-      <div class="qp-brand-badge mb-3"><span class="qp-live-dot"></span> Intelligent Assessment Workspace</div>
+      <div class="qp-brand-badge mb-3"><span class="qp-live-dot"></span> {{ 'Faculty / Admin Console' if portal == 'faculty' else 'Student Learning Hub' }}</div>
       <h2 class="display-5 fw-bold text-white mb-3">Understand <span class="qp-text-gradient">how</span> students learn, not just what they score.</h2>
       <div class="d-flex flex-column gap-3 mt-4">
         <div class="d-flex align-items-center gap-3">
-          <div class="qp-icon-box" style="background:rgba(59,130,246,0.18);color:#93c5fd;width:40px;height:40px;"><i class="bi bi-sliders"></i></div>
-          <div class="small" style="color:#cbd5e1;">Adaptive difficulty engine with full decision audit trail</div>
+          <div class="qp-icon-box" style="background:rgba(59,130,246,0.18);color:#93c5fd;width:40px;height:40px;"><i class="bi bi-cloud-upload"></i></div>
+          <div class="small" style="color:#cbd5e1;">Faculty upload quizzes (CSV/JSON) by department &amp; view student scores with names</div>
         </div>
         <div class="d-flex align-items-center gap-3">
-          <div class="qp-icon-box" style="background:rgba(16,185,129,0.18);color:#6ee7b7;width:40px;height:40px;"><i class="bi bi-diagram-3"></i></div>
-          <div class="small" style="color:#cbd5e1;">Interactive NetworkX prerequisite knowledge graphs</div>
+          <div class="qp-icon-box" style="background:rgba(16,185,129,0.18);color:#6ee7b7;width:40px;height:40px;"><i class="bi bi-building"></i></div>
+          <div class="small" style="color:#cbd5e1;">Students search their department, attend timed/adaptive quizzes &amp; view instant scores</div>
         </div>
         <div class="d-flex align-items-center gap-3">
           <div class="qp-icon-box" style="background:rgba(245,158,11,0.18);color:#fcd34d;width:40px;height:40px;"><i class="bi bi-lightning-charge"></i></div>
-          <div class="small" style="color:#cbd5e1;">Real-time Socket.IO multiplayer quiz battles</div>
+          <div class="small" style="color:#cbd5e1;">Real-time Socket.IO multiplayer quiz battles &amp; NetworkX Knowledge Graphs</div>
         </div>
       </div>
     </div>
@@ -41,15 +41,27 @@
 
   <!-- Right Form Panel -->
   <div class="col-lg-6 d-flex align-items-center justify-content-center p-4 p-md-5">
-    <div style="width:100%;max-width:440px;">
+    <div style="width:100%;max-width:460px;">
       <div class="d-flex justify-content-between align-items-center mb-4">
         <a href="{{ url_for('main.index') }}" class="text-decoration-none small fw-semibold text-muted"><i class="bi bi-arrow-left me-1"></i>Back to Home</a>
         <button type="button" class="btn btn-sm btn-light border" onclick="toggleQpTheme()" title="Toggle theme"><i data-theme-icon class="bi bi-moon-stars-fill"></i></button>
       </div>
 
       <div class="qp-card p-4 p-md-5">
-        <h3 class="fw-bold mb-1">Welcome back</h3>
-        <p class="text-muted small mb-4">Sign in with your student, faculty, or super admin account.</p>
+        <!-- Clear Portal Switcher Tabs -->
+        <div class="nav nav-pills nav-fill p-1 rounded-pill mb-4" style="background:var(--qp-surface-alt);border:1px solid var(--qp-border);">
+          <button type="button" id="tabStudent" class="nav-link rounded-pill fw-semibold small {{ 'active' if portal != 'faculty' else '' }}" onclick="switchPortal('student')">
+            <i class="bi bi-mortarboard-fill me-1"></i> Student Login
+          </button>
+          <button type="button" id="tabFaculty" class="nav-link rounded-pill fw-semibold small {{ 'active' if portal == 'faculty' else '' }}" onclick="switchPortal('faculty')">
+            <i class="bi bi-person-badge-fill me-1"></i> Faculty Login
+          </button>
+        </div>
+
+        <h3 class="fw-bold mb-1" id="portalHeading">{{ 'Faculty Portal Sign In' if portal == 'faculty' else 'Student Portal Sign In' }}</h3>
+        <p class="text-muted small mb-4" id="portalDesc">
+          {{ 'Upload quizzes by department and view all student scores with names.' if portal == 'faculty' else 'Search your department, attend quizzes, and view your instant score.' }}
+        </p>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
           {% if messages %}
@@ -61,11 +73,12 @@
 
         <form method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="portal" id="portalField" value="{{ portal or 'student' }}">
           <div class="mb-3">
             <label class="form-label small fw-semibold">Email Address</label>
             <div class="input-group">
               <span class="input-group-text bg-transparent"><i class="bi bi-envelope text-muted"></i></span>
-              <input type="email" name="email" value="{{ email or '' }}" class="form-control form-control-lg" placeholder="you@university.edu" required>
+              <input type="email" name="email" id="emailInput" value="{{ email or '' }}" class="form-control form-control-lg" placeholder="{{ 'faculty@university.edu' if portal == 'faculty' else 'student@university.edu' }}" required>
             </div>
           </div>
           <div class="mb-3">
@@ -80,15 +93,34 @@
             <input class="form-check-input" type="checkbox" name="remember" id="remMe">
             <label class="form-check-label small text-muted" for="remMe">Keep me signed in</label>
           </div>
-          <button type="submit" class="btn btn-primary btn-lg w-100 rounded-pill">Sign In <i class="bi bi-arrow-right ms-1"></i></button>
+          <button type="submit" id="submitBtn" class="btn btn-primary btn-lg w-100 rounded-pill">
+            {{ 'Sign In to Faculty Portal' if portal == 'faculty' else 'Sign In to Student Portal' }} <i class="bi bi-arrow-right ms-1"></i>
+          </button>
         </form>
 
         <hr class="my-4">
-        <div class="text-center small text-muted">
-          New student? <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create an account</a>
+        <div class="text-center small text-muted" id="registerHint">
+          New student? <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create a student account</a>
         </div>
       </div>
     </div>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+function switchPortal(role) {
+  const isFac = role === 'faculty';
+  document.getElementById('portalField').value = role;
+  document.getElementById('tabStudent').classList.toggle('active', !isFac);
+  document.getElementById('tabFaculty').classList.toggle('active', isFac);
+  document.getElementById('portalHeading').textContent = isFac ? 'Faculty Portal Sign In' : 'Student Portal Sign In';
+  document.getElementById('portalDesc').textContent = isFac
+    ? 'Upload quizzes by department and view all student scores with names.'
+    : 'Search your department, attend quizzes, and view your instant score.';
+  document.getElementById('emailInput').placeholder = isFac ? 'faculty@university.edu' : 'student@university.edu';
+  document.getElementById('submitBtn').innerHTML = (isFac ? 'Sign In to Faculty Portal' : 'Sign In to Student Portal') + ' <i class="bi bi-arrow-right ms-1"></i>';
+  document.getElementById('registerHint').classList.toggle('d-none', isFac);
+}
+</script>
 {% endblock %}
