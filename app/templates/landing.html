@@ -1,95 +1,286 @@
 {% extends "base.html" %}
 {% block title %}Intelligent Examination &amp; Learning Platform{% endblock %}
 {% block body %}
-<nav class="navbar navbar-expand-lg navbar-dark position-sticky top-0" style="background:rgba(15,23,42,0.95);backdrop-filter:blur(8px);z-index:1030;">
+<nav class="navbar navbar-expand-lg navbar-dark qp-landing-nav position-sticky top-0" style="z-index:1030;">
   <div class="container py-1">
     <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="{{ url_for('main.index') }}">
-      <span class="qp-logo-mark"><i class="bi bi-activity"></i></span> QuizPulse AI
+      <span class="qp-logo-mark"><i class="bi bi-activity"></i></span>
+      <span class="fw-display">QuizPulse AI</span>
     </a>
-    <div class="d-flex gap-2">
-      {% if current_user.is_authenticated %}
-        <a href="{{ url_for('main.dashboard_redirect') }}" class="btn btn-primary btn-sm px-3">Open Dashboard</a>
-      {% else %}
-        <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-sm px-3">Sign In</a>
-        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm px-3">Get Started</a>
-      {% endif %}
+    <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#landNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="landNav">
+      <ul class="navbar-nav mx-auto gap-1 my-2 my-lg-0">
+        <li class="nav-item"><a class="nav-link" href="#demo">Try Live Demo</a></li>
+        <li class="nav-item"><a class="nav-link" href="#features">Features</a></li>
+        <li class="nav-item"><a class="nav-link" href="#workflow">How It Works</a></li>
+      </ul>
+      <div class="d-flex gap-2">
+        {% if current_user.is_authenticated %}
+          <a href="{{ url_for('main.dashboard_redirect') }}" class="btn btn-primary btn-sm px-3 rounded-pill">Open Dashboard <i class="bi bi-arrow-right ms-1"></i></a>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-sm px-3 rounded-pill">Sign In</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm px-3 rounded-pill">Get Started Free</a>
+        {% endif %}
+      </div>
     </div>
   </div>
 </nav>
 
+<!-- Animated Aurora Hero -->
 <section class="qp-hero py-5">
+  <div class="qp-hero-grid"></div>
+  <div class="qp-orb qp-orb-1"></div>
+  <div class="qp-orb qp-orb-2"></div>
+  <div class="qp-orb qp-orb-3"></div>
+
   <div class="container py-5 position-relative">
     <div class="row align-items-center g-5">
       <div class="col-lg-7">
-        <div class="qp-brand-badge mb-4"><i class="bi bi-stars text-warning"></i> Intelligent Assessment Platform</div>
-        <h1 class="display-4 fw-bold mb-3" style="letter-spacing:-0.02em;">Don't Just Measure Marks.<br>Understand Learning.</h1>
-        <p class="lead text-light opacity-75 mb-4">
-          QuizPulse AI unites adaptive examinations, real Scikit-learn performance predictions, NetworkX knowledge graphs, evidence-based misconception detection, and live multiplayer quiz battles in one modern platform.
+        <div class="qp-brand-badge mb-4">
+          <span class="qp-live-dot"></span>
+          Adaptive Assessment &bull; ML Analytics &bull; Real-Time Battles
+        </div>
+        <h1 class="display-3 fw-bold mb-3" style="line-height:1.08;">
+          Don't Just Measure Marks.<br>
+          <span class="qp-text-gradient">Understand Learning.</span>
+        </h1>
+        <p class="lead mb-4" style="color:#cbd5e1;max-width:600px;">
+          QuizPulse AI unites adaptive examinations, honest performance predictions, interactive NetworkX knowledge graphs, misconception clustering, and live multiplayer quiz battles in one modern workspace.
         </p>
-        <div class="d-flex flex-wrap gap-3">
-          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg px-4">Create Student Account</a>
-          <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg px-4">Faculty / Admin Login</a>
+        <div class="d-flex flex-wrap gap-3 mb-4">
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg px-4 rounded-pill">
+            Start Learning Free <i class="bi bi-arrow-right ms-1"></i>
+          </a>
+          <a href="#demo" class="btn btn-outline-light btn-lg px-4 rounded-pill">
+            <i class="bi bi-play-circle me-1"></i> Try Interactive Demo
+          </a>
+        </div>
+        <div class="d-flex flex-wrap gap-3 small" style="color:#94a3b8;">
+          <span><i class="bi bi-shield-check text-success me-1"></i> RBAC &amp; CSRF Secured</span>
+          <span><i class="bi bi-cpu text-info me-1"></i> Server-Side Grading</span>
+          <span><i class="bi bi-eye text-warning me-1"></i> Transparent Monitoring</span>
         </div>
       </div>
+
       <div class="col-lg-5">
-        <div class="card border-0 rounded-4 shadow-lg p-4 bg-white text-dark">
+        <div class="qp-hero-glass">
           <div class="d-flex align-items-center justify-content-between mb-3">
-            <span class="fw-bold"><i class="bi bi-graph-up-arrow text-primary me-1"></i> Platform Snapshot</span>
-            <span class="badge badge-soft-indigo">Live DB</span>
+            <div class="d-flex align-items-center gap-2">
+              <span class="qp-live-dot"></span>
+              <span class="fw-semibold small text-white">Live Database Snapshot</span>
+            </div>
+            <span class="badge rounded-pill" style="background:rgba(99,102,241,0.28);color:#c7d2fe;">Real-Time</span>
           </div>
-          <div class="row g-3 text-center">
+
+          <div class="row g-3 mb-3">
             <div class="col-6">
-              <div class="p-3 rounded-3 bg-light">
-                <div class="h3 fw-bold mb-0 text-primary">{{ stats.subjects }}</div>
-                <div class="small text-muted">Active Subjects</div>
+              <div class="qp-hero-stat">
+                <div class="small" style="color:#94a3b8;">Subjects</div>
+                <div class="h2 fw-bold text-white mb-0 tabular" data-count-to="{{ stats.subjects }}">{{ stats.subjects }}</div>
               </div>
             </div>
             <div class="col-6">
-              <div class="p-3 rounded-3 bg-light">
-                <div class="h3 fw-bold mb-0 text-indigo" style="color:#4f46e5">{{ stats.exams }}</div>
-                <div class="small text-muted">Published Exams</div>
+              <div class="qp-hero-stat">
+                <div class="small" style="color:#94a3b8;">Active Exams</div>
+                <div class="h2 fw-bold mb-0 tabular" style="color:#a5b4fc;" data-count-to="{{ stats.exams }}">{{ stats.exams }}</div>
               </div>
             </div>
             <div class="col-6">
-              <div class="p-3 rounded-3 bg-light">
-                <div class="h3 fw-bold mb-0 text-success">{{ stats.students }}</div>
-                <div class="small text-muted">Enrolled Students</div>
+              <div class="qp-hero-stat">
+                <div class="small" style="color:#94a3b8;">Learners</div>
+                <div class="h2 fw-bold mb-0 tabular" style="color:#6ee7b7;" data-count-to="{{ stats.students }}">{{ stats.students }}</div>
               </div>
             </div>
             <div class="col-6">
-              <div class="p-3 rounded-3 bg-light">
-                <div class="h3 fw-bold mb-0 text-dark">{{ stats.results }}</div>
-                <div class="small text-muted">Evaluated Attempts</div>
+              <div class="qp-hero-stat">
+                <div class="small" style="color:#94a3b8;">Evaluations</div>
+                <div class="h2 fw-bold mb-0 tabular" style="color:#67e8f9;" data-count-to="{{ stats.results }}">{{ stats.results }}</div>
               </div>
             </div>
           </div>
-          <div class="mt-3 pt-3 border-top small text-muted d-flex align-items-center gap-2">
-            <i class="bi bi-shield-lock-fill text-success"></i> Role-based access, CSRF protection &amp; server-side grading.
+
+          <div class="p-3 rounded-3" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);">
+            <div class="d-flex justify-content-between small mb-2">
+              <span style="color:#cbd5e1;"><i class="bi bi-diagram-3 text-info me-1"></i> Prerequisite Graph</span>
+              <span style="color:#6ee7b7;font-weight:600;">Active</span>
+            </div>
+            <div class="progress" style="height:6px;background:rgba(255,255,255,0.1);">
+              <div class="progress-bar" style="width:82%;background:linear-gradient(90deg,#38bdf8,#818cf8,#34d399)"></div>
+            </div>
+            <div class="d-flex justify-content-between mt-2" style="font-size:0.72rem;color:#94a3b8;">
+              <span>Adaptive Tiering</span>
+              <span>Confidence Calibration</span>
+            </div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Tech Stack Strip -->
+    <div class="d-flex flex-wrap align-items-center justify-content-center gap-2 mt-5 pt-4 border-top" style="border-color:rgba(255,255,255,0.08)!important;">
+      <span class="small me-2" style="color:#64748b;">Powered by</span>
+      {% for tech in ['Python Flask', 'MySQL 8', 'Scikit-learn', 'NetworkX', 'Flask-SocketIO', 'Chart.js', 'ReportLab', 'Bootstrap 5'] %}
+        <span class="qp-tech-pill">{{ tech }}</span>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Interactive Adaptive & Confidence Playground -->
+<section id="demo" class="container py-5 my-4">
+  <div class="text-center mb-4 reveal">
+    <span class="badge badge-soft-indigo px-3 py-2 rounded-pill mb-2"><i class="bi bi-controller me-1"></i> Interactive Preview</span>
+    <h2 class="fw-bold display-6">Experience Adaptive + Confidence Calibration</h2>
+    <p class="text-muted mx-auto" style="max-width:640px;">Try a live preview of how QuizPulse AI combines your self-reported confidence with correctness and adapts difficulty tier in real time.</p>
+  </div>
+
+  <div class="qp-playground reveal">
+    <div class="row g-0">
+      <div class="col-lg-8 p-4 p-md-5 border-end">
+        <div id="qpDemoBox"></div>
+      </div>
+      <div class="col-lg-4 p-4 p-md-5" style="background:var(--qp-surface-alt);">
+        <div class="small fw-bold text-uppercase text-muted mb-2">Live Calibration Matrix</div>
+        <div class="d-flex justify-content-between align-items-center p-3 rounded-3 bg-white border mb-3">
+          <span class="small fw-semibold">Current Tier</span>
+          <span class="badge badge-soft-indigo fs-6" id="demoTier">Medium</span>
+        </div>
+        <div class="row g-2 text-center mb-3">
+          <div class="col-6">
+            <div class="p-3 rounded-3 bg-success-subtle text-success-emphasis">
+              <div class="h3 fw-bold mb-0 tabular" id="demoCC">0</div>
+              <div style="font-size:0.7rem;font-weight:600;">Correct &amp; Confident</div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="p-3 rounded-3 bg-info-subtle text-info-emphasis">
+              <div class="h3 fw-bold mb-0 tabular" id="demoCU">0</div>
+              <div style="font-size:0.7rem;font-weight:600;">Correct &amp; Uncertain</div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="p-3 rounded-3 bg-danger-subtle text-danger-emphasis">
+              <div class="h3 fw-bold mb-0 tabular" id="demoIC">0</div>
+              <div style="font-size:0.7rem;font-weight:600;">Wrong &amp; Confident</div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="p-3 rounded-3 bg-warning-subtle text-warning-emphasis">
+              <div class="h3 fw-bold mb-0 tabular" id="demoIU">0</div>
+              <div style="font-size:0.7rem;font-weight:600;">Wrong &amp; Uncertain</div>
+            </div>
+          </div>
+        </div>
+        <div class="small text-muted mb-3">
+          Sign in to unlock full timed examinations, autosave, adaptive engines, and personalized learning roadmaps.
+        </div>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-primary w-100 rounded-pill">Launch Full Platform</a>
       </div>
     </div>
   </div>
 </section>
 
-<section class="container py-5 my-3">
-  <div class="text-center mb-5">
-    <h2 class="fw-bold">Built for Real Academic Intelligence</h2>
+<!-- Spotlight Bento Feature Grid -->
+<section id="features" class="container py-5">
+  <div class="text-center mb-5 reveal">
+    <span class="badge badge-soft-info px-3 py-2 rounded-pill mb-2"><i class="bi bi-stars me-1"></i> Platform Capabilities</span>
+    <h2 class="fw-bold display-6">Built for Real Academic Intelligence</h2>
     <p class="text-muted mx-auto" style="max-width:620px;">Every insight is powered by live database records, transparent algorithms, and honest ML data-sufficiency guards.</p>
   </div>
   <div class="row g-4">
-    {% set features = [
-      ('bi-sliders', 'Adaptive Difficulty Engine', 'Transparent rule-based engine adjusts Easy, Medium, and Hard questions live based on consecutive responses.'),
-      ('bi-cpu', 'Scikit-learn ML Prediction', 'Random Forest regressor estimates score ranges and risk levels only once sufficient real student data exists.'),
-      ('bi-diagram-3', 'NetworkX Knowledge Graph', 'Interactive prerequisite graph maps mastered concepts, missing foundations, and next recommended topics.'),
-      ('bi-search-heart', 'Misconception Detector', 'Evidence-based clustering identifies repeated wrong-answer patterns across topics without single-error guesswork.'),
-      ('bi-robot', 'Personal AI Tutor & Paper Gen', 'Configurable LLM API generates draft questions for faculty review and provides guided student tutoring.'),
-      ('bi-lightning-charge', 'Live Quiz Battles', 'Real-time Flask-SocketIO multiplayer rooms with synchronized timers, speed scoring, and live leaderboards.'),
+    <div class="col-md-6 col-lg-4 reveal">
+      <div class="qp-feature-card qp-spotlight">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div class="qp-icon-box"><i class="bi bi-sliders"></i></div>
+          <span class="badge badge-soft-indigo">Rule-Based</span>
+        </div>
+        <h5 class="fw-bold mb-2">Adaptive Difficulty Engine</h5>
+        <p class="text-muted small mb-3">Starts at Medium and dynamically steps Easy / Medium / Hard based on consecutive answers — with full audit history.</p>
+        <div class="qp-mini-bars">
+          <span style="height:40%"></span><span style="height:60%"></span><span style="height:50%"></span><span style="height:80%"></span><span style="height:95%"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4 reveal">
+      <div class="qp-feature-card qp-spotlight">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div class="qp-icon-box" style="background:rgba(16,185,129,0.12);color:#10b981;"><i class="bi bi-cpu"></i></div>
+          <span class="badge badge-soft-success">Honest ML</span>
+        </div>
+        <h5 class="fw-bold mb-2">ML Performance Prediction</h5>
+        <p class="text-muted small mb-3">Estimates score ranges and academic risk with a Random Forest model (and NumPy Ridge fallback) — never fabricating predictions when data is sparse.</p>
+        <div class="progress" style="height:8px;"><div class="progress-bar bg-success" style="width:76%"></div></div>
+      </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4 reveal">
+      <div class="qp-feature-card qp-spotlight">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div class="qp-icon-box" style="background:rgba(6,182,212,0.12);color:#06b6d4;"><i class="bi bi-diagram-3"></i></div>
+          <span class="badge badge-soft-info">NetworkX</span>
+        </div>
+        <h5 class="fw-bold mb-2">Interactive Knowledge Graph</h5>
+        <p class="text-muted small mb-3">Visual prerequisite DAG maps mastered concepts, weak nodes, missing foundational topics, and recommends what to study next.</p>
+        <div class="d-flex gap-2 small">
+          <span class="badge badge-soft-success">Mastered</span>
+          <span class="badge badge-soft-info">Developing</span>
+          <span class="badge badge-soft-danger">Weak</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4 reveal">
+      <div class="qp-feature-card qp-spotlight">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div class="qp-icon-box" style="background:rgba(239,68,68,0.12);color:#ef4444;"><i class="bi bi-search-heart"></i></div>
+          <span class="badge badge-soft-danger">Evidence-Based</span>
+        </div>
+        <h5 class="fw-bold mb-2">Misconception Detector</h5>
+        <p class="text-muted small mb-0">Clusters repeated wrong-answer patterns by topic across students and requires sufficient evidence before flagging misconceptions.</p>
+      </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4 reveal">
+      <div class="qp-feature-card qp-spotlight">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div class="qp-icon-box" style="background:rgba(124,58,237,0.12);color:#7c3aed;"><i class="bi bi-robot"></i></div>
+          <span class="badge badge-soft-indigo">Configurable LLM</span>
+        </div>
+        <h5 class="fw-bold mb-2">AI Tutor &amp; Paper Generator</h5>
+        <p class="text-muted small mb-0">Generate draft MCQs for human faculty review (never auto-published) and chat with a hint-first Personal AI Tutor with graceful fallbacks.</p>
+      </div>
+    </div>
+
+    <div class="col-md-6 col-lg-4 reveal">
+      <div class="qp-feature-card qp-spotlight">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div class="qp-icon-box" style="background:rgba(245,158,11,0.14);color:#d97706;"><i class="bi bi-lightning-charge-fill"></i></div>
+          <span class="badge badge-soft-warning">Socket.IO</span>
+        </div>
+        <h5 class="fw-bold mb-2">Live Quiz Battle Mode</h5>
+        <p class="text-muted small mb-0">Multiplayer rooms with shareable codes, synchronized countdowns, server-authoritative speed scoring, and live leaderboards.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section id="workflow" class="container py-5 mb-4">
+  <div class="text-center mb-5 reveal">
+    <h2 class="fw-bold display-6">From Assessment to Mastery in 3 Steps</h2>
+  </div>
+  <div class="row g-4">
+    {% for num, title, desc in [
+      ('01', 'Assess Intelligently', 'Faculty build exams manually or review AI-drafted questions, then publish standard or adaptive assessments with confidence capture.'),
+      ('02', 'Diagnose Deeply', 'Every submission feeds the Class Weakness Heatmap, Confidence Quadrants, Misconception Detector, and Knowledge Graph.'),
+      ('03', 'Grow Continuously', 'Students receive instant PDF reports, updated personalized roadmaps, streak badges, AI tutor guidance, and live Quiz Battles.')
     ] %}
-    {% for icon, title, desc in features %}
-    <div class="col-md-6 col-lg-4">
-      <div class="qp-feature-card">
-        <div class="qp-icon-box mb-3"><i class="bi {{ icon }}"></i></div>
+    <div class="col-md-4 reveal">
+      <div class="qp-card p-4 h-100 qp-spotlight">
+        <div class="qp-step-circle mb-3">{{ num }}</div>
         <h5 class="fw-bold mb-2">{{ title }}</h5>
         <p class="text-muted small mb-0">{{ desc }}</p>
       </div>
@@ -98,10 +289,22 @@
   </div>
 </section>
 
-<footer class="bg-dark text-light py-4 mt-5">
+<!-- CTA Band -->
+<section class="container mb-5 reveal">
+  <div class="qp-banner p-5 text-center">
+    <h2 class="fw-bold mb-2 position-relative">Ready to experience QuizPulse AI?</h2>
+    <p class="opacity-75 mb-4 position-relative mx-auto" style="max-width:560px;">Jump into the Student Learning Hub or the Faculty Analytics Console and explore live insights right now.</p>
+    <div class="d-flex flex-wrap justify-content-center gap-3 position-relative">
+      <a href="{{ url_for('auth.register') }}" class="btn btn-light btn-lg px-4 rounded-pill fw-semibold text-dark">Create Student Account</a>
+      <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg px-4 rounded-pill">Sign In</a>
+    </div>
+  </div>
+</section>
+
+<footer style="background:#070b14;color:#94a3b8;" class="py-4">
   <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
-    <div><strong>QuizPulse AI</strong> — {{ app_tagline }}</div>
-    <div class="text-secondary">Flask &bull; MySQL &bull; Scikit-learn &bull; NetworkX &bull; Socket.IO &bull; ReportLab</div>
+    <div><strong class="text-white">QuizPulse AI</strong> — {{ app_tagline }}</div>
+    <div>Built with Flask, MySQL, Scikit-learn, NetworkX, Socket.IO &amp; ReportLab</div>
   </div>
 </footer>
 {% endblock %}

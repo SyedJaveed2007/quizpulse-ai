@@ -1,37 +1,73 @@
 {% extends "app_shell.html" %}
 {% block title %}Student Dashboard{% endblock %}
-{% block page_title %}Welcome back, {{ student.user.full_name.split()[0] }}!{% endblock %}
+{% block page_title %}Learning Hub{% endblock %}
 {% block topbar_actions %}
-  <a href="{{ url_for('student.my_report_pdf') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-pdf me-1"></i>My PDF Report</a>
-  <a href="{{ url_for('student.exams') }}" class="btn btn-sm btn-primary"><i class="bi bi-play-fill me-1"></i>Take Exam</a>
+  <a href="{{ url_for('student.my_report_pdf') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3"><i class="bi bi-file-earmark-pdf me-1"></i>My PDF</a>
+  <a href="{{ url_for('student.exams') }}" class="btn btn-sm btn-primary rounded-pill px-3"><i class="bi bi-play-fill me-1"></i>Take Exam</a>
 {% endblock %}
 {% block content %}
+<!-- Welcome Banner -->
+<div class="qp-banner mb-4">
+  <div class="row align-items-center g-3 position-relative">
+    <div class="col-lg-8">
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        <span class="badge rounded-pill" style="background:rgba(255,255,255,0.16);color:#fff;">
+          <i class="bi bi-fire text-warning me-1"></i>{{ student.learning_streak }} day streak
+        </span>
+        <span class="badge rounded-pill" style="background:rgba(52,211,153,0.22);color:#a7f3d0;">
+          <i class="bi bi-lightning-charge-fill me-1"></i>{{ student.xp_points }} XP
+        </span>
+      </div>
+      <h3 class="fw-bold mb-1">Welcome back, {{ student.user.full_name.split()[0] }}!</h3>
+      <p class="small mb-0 opacity-75">You've completed {{ total_exams }} examination(s) with an average score of {{ avg_score }}%. Keep climbing!</p>
+    </div>
+    <div class="col-lg-4 text-lg-end">
+      <div class="d-inline-flex gap-2 flex-wrap justify-content-lg-end">
+        <a href="{{ url_for('student.knowledge_graph') }}" class="btn btn-light btn-sm rounded-pill px-3 fw-semibold text-dark"><i class="bi bi-diagram-3 text-primary me-1"></i>Graph</a>
+        <a href="{{ url_for('battle.lobby') }}" class="btn btn-outline-light btn-sm rounded-pill px-3"><i class="bi bi-controller me-1"></i>Battle</a>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Hero KPIs -->
 <div class="row g-3 mb-4">
   <div class="col-6 col-md-3">
-    <div class="qp-kpi">
-      <div class="qp-kpi-label">Average Score</div>
-      <div class="qp-kpi-value text-primary">{{ avg_score }}%</div>
+    <div class="qp-kpi" style="--qp-kpi-accent:linear-gradient(90deg,#2563eb,#60a5fa);">
+      <div class="d-flex justify-content-between align-items-start">
+        <div class="qp-kpi-label">Average Score</div>
+        <div class="qp-kpi-icon" style="background:rgba(37,99,235,0.12);color:#2563eb;"><i class="bi bi-award-fill"></i></div>
+      </div>
+      <div class="qp-kpi-value text-primary" data-count-to="{{ avg_score }}" data-count-suffix="%">{{ avg_score }}%</div>
       <div class="small text-muted">Across {{ total_exams }} exam(s)</div>
     </div>
   </div>
   <div class="col-6 col-md-3">
-    <div class="qp-kpi">
-      <div class="qp-kpi-label">Learning Streak</div>
-      <div class="qp-kpi-value text-danger"><i class="bi bi-fire"></i> {{ student.learning_streak }}d</div>
+    <div class="qp-kpi" style="--qp-kpi-accent:linear-gradient(90deg,#ef4444,#fb923c);">
+      <div class="d-flex justify-content-between align-items-start">
+        <div class="qp-kpi-label">Learning Streak</div>
+        <div class="qp-kpi-icon" style="background:rgba(239,68,68,0.12);color:#ef4444;"><i class="bi bi-fire"></i></div>
+      </div>
+      <div class="qp-kpi-value text-danger" data-count-to="{{ student.learning_streak }}" data-count-suffix="d">{{ student.learning_streak }}d</div>
       <div class="small text-muted">Best: {{ student.longest_streak }}d</div>
     </div>
   </div>
   <div class="col-6 col-md-3">
-    <div class="qp-kpi">
-      <div class="qp-kpi-label">XP &amp; Badges</div>
-      <div class="qp-kpi-value" style="color:#4f46e5">{{ student.xp_points }}</div>
+    <div class="qp-kpi" style="--qp-kpi-accent:linear-gradient(90deg,#4f46e5,#8b5cf6);">
+      <div class="d-flex justify-content-between align-items-start">
+        <div class="qp-kpi-label">XP &amp; Badges</div>
+        <div class="qp-kpi-icon" style="background:rgba(79,70,229,0.12);color:#4f46e5;"><i class="bi bi-stars"></i></div>
+      </div>
+      <div class="qp-kpi-value" style="color:#4f46e5" data-count-to="{{ student.xp_points }}">{{ student.xp_points }}</div>
       <div class="small text-muted">{{ badges|length }} badge(s) earned</div>
     </div>
   </div>
   <div class="col-6 col-md-3">
-    <div class="qp-kpi">
-      <div class="qp-kpi-label">ML Prediction</div>
+    <div class="qp-kpi" style="--qp-kpi-accent:linear-gradient(90deg,#10b981,#34d399);">
+      <div class="d-flex justify-content-between align-items-start">
+        <div class="qp-kpi-label">ML Prediction</div>
+        <div class="qp-kpi-icon" style="background:rgba(16,185,129,0.12);color:#10b981;"><i class="bi bi-cpu-fill"></i></div>
+      </div>
       {% if prediction.status == 'available' %}
         <div class="qp-kpi-value text-success fs-4 mt-2">{{ prediction.predicted_score_low }}–{{ prediction.predicted_score_high }}%</div>
         <div class="small text-muted">{{ prediction.predicted_category }}</div>
@@ -47,39 +83,51 @@
 <div class="row g-4 mb-4">
   <div class="col-lg-6">
     <div class="qp-card p-4 h-100">
-      <h6 class="fw-bold mb-3">Performance Over Time</h6>
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Performance Over Time</h6>
+        <span class="badge badge-soft-info rounded-pill">Trend</span>
+      </div>
       <div style="height:230px"><canvas id="sTrendChart"></canvas></div>
     </div>
   </div>
   <div class="col-lg-6">
     <div class="qp-card p-4 h-100">
-      <h6 class="fw-bold mb-3">Topic-Wise Accuracy</h6>
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Topic-Wise Accuracy</h6>
+        <span class="badge badge-soft-indigo rounded-pill">Mastery</span>
+      </div>
       <div style="height:230px"><canvas id="sTopicChart"></canvas></div>
     </div>
   </div>
   <div class="col-lg-6">
     <div class="qp-card p-4 h-100">
-      <h6 class="fw-bold mb-3">Confidence vs Accuracy Quadrants</h6>
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Confidence vs Accuracy Quadrants</h6>
+        <span class="badge badge-soft-success rounded-pill">Calibration</span>
+      </div>
       <div style="height:230px"><canvas id="sConfChart"></canvas></div>
     </div>
   </div>
   <div class="col-lg-6">
     <div class="qp-card p-4 h-100">
-      <h6 class="fw-bold mb-3">Difficulty-Wise Performance</h6>
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Difficulty-Wise Performance</h6>
+        <span class="badge badge-soft-warning rounded-pill">Tiers</span>
+      </div>
       <div style="height:230px"><canvas id="sDiffChart"></canvas></div>
     </div>
   </div>
 </div>
 
-<!-- Strengths / Weaknesses / Roadmap / Exams -->
+<!-- Strengths / Weaknesses / Roadmap -->
 <div class="row g-4 mb-4">
   <div class="col-md-6 col-lg-4">
-    <div class="qp-card p-4 h-100">
+    <div class="qp-card qp-spotlight p-4 h-100">
       <h6 class="fw-bold mb-3 text-success"><i class="bi bi-arrow-up-circle-fill me-1"></i> Strongest Topics</h6>
       {% for t in strongest %}
-        <div class="mb-2">
-          <div class="d-flex justify-content-between small"><strong>{{ t.name }}</strong><span>{{ t.accuracy }}%</span></div>
-          <div class="progress" style="height:6px"><div class="progress-bar bg-success" style="width:{{ t.accuracy }}%"></div></div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1"><strong>{{ t.name }}</strong><span class="tabular fw-semibold">{{ t.accuracy }}%</span></div>
+          <div class="progress" style="height:7px"><div class="progress-bar bg-success" style="width:{{ t.accuracy }}%"></div></div>
         </div>
       {% else %}
         <p class="small text-muted mb-0">Complete exams to discover your top strengths.</p>
@@ -87,35 +135,35 @@
     </div>
   </div>
   <div class="col-md-6 col-lg-4">
-    <div class="qp-card p-4 h-100">
+    <div class="qp-card qp-spotlight p-4 h-100">
       <h6 class="fw-bold mb-3 text-danger"><i class="bi bi-exclamation-circle-fill me-1"></i> Weakest Topics</h6>
       {% for t in weakest %}
-        <div class="mb-2">
-          <div class="d-flex justify-content-between small"><strong>{{ t.name }}</strong><span>{{ t.accuracy }}%</span></div>
-          <div class="progress" style="height:6px"><div class="progress-bar bg-danger" style="width:{{ t.accuracy }}%"></div></div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1"><strong>{{ t.name }}</strong><span class="tabular fw-semibold">{{ t.accuracy }}%</span></div>
+          <div class="progress" style="height:7px"><div class="progress-bar bg-danger" style="width:{{ t.accuracy }}%"></div></div>
         </div>
       {% else %}
         <p class="small text-muted mb-0">No weak topics flagged right now — great work!</p>
       {% endfor %}
-      <a href="{{ url_for('student.ai_tutor') }}" class="btn btn-sm btn-outline-primary mt-3 w-100"><i class="bi bi-robot me-1"></i>Practice with AI Tutor</a>
+      <a href="{{ url_for('student.ai_tutor') }}" class="btn btn-sm btn-outline-primary rounded-pill mt-2 w-100"><i class="bi bi-robot me-1"></i>Practice with AI Tutor</a>
     </div>
   </div>
   <div class="col-lg-4">
-    <div class="qp-card p-4 h-100">
+    <div class="qp-card qp-spotlight p-4 h-100">
       <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-signpost-split me-1"></i> Personalized Roadmap</h6>
       {% for rm in roadmaps[:2] %}
         <div class="mb-3">
           <div class="d-flex justify-content-between small mb-1">
             <strong>{{ rm.title }}</strong>
-            <span>{{ rm.completion_percentage }}%</span>
+            <span class="tabular fw-semibold">{{ rm.completion_percentage }}%</span>
           </div>
-          <div class="progress mb-1" style="height:7px"><div class="progress-bar" style="width:{{ rm.completion_percentage }}%;background:#4f46e5"></div></div>
+          <div class="progress mb-1" style="height:7px"><div class="progress-bar" style="width:{{ rm.completion_percentage }}%;background:var(--qp-grad)"></div></div>
           {% if rm.next_topic %}<div class="text-muted" style="font-size:0.75rem">Next: {{ rm.next_topic.name }}</div>{% endif %}
         </div>
       {% else %}
         <p class="small text-muted mb-0">Open your roadmap after your first exam.</p>
       {% endfor %}
-      <a href="{{ url_for('student.roadmap') }}" class="btn btn-sm btn-outline-secondary w-100 mt-1">Open Full Roadmap</a>
+      <a href="{{ url_for('student.roadmap') }}" class="btn btn-sm btn-outline-secondary rounded-pill w-100 mt-1">Open Full Roadmap</a>
     </div>
   </div>
 </div>
@@ -132,7 +180,7 @@
         </div>
         <form method="post" action="{{ url_for('student.start_exam', quiz_id=q.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="btn btn-sm btn-primary py-1 px-3">Start</button>
+          <button class="btn btn-sm btn-primary rounded-pill py-1 px-3">Start</button>
         </form>
       </div>
       {% else %}
@@ -151,9 +199,9 @@
               {% for r in results %}
               <tr>
                 <td class="small fw-semibold">{{ r.quiz.title }}</td>
-                <td class="small">{{ r.score }}/{{ r.max_score }}</td>
-                <td><span class="badge {{ 'badge-soft-success' if r.passed else 'badge-soft-danger' }}">{{ r.percentage }}%</span></td>
-                <td class="text-end"><a href="{{ url_for('student.view_result', attempt_id=r.attempt_id) }}" class="btn btn-sm btn-outline-secondary py-0">Review</a></td>
+                <td class="small tabular">{{ r.score }}/{{ r.max_score }}</td>
+                <td><span class="badge rounded-pill {{ 'badge-soft-success' if r.passed else 'badge-soft-danger' }}">{{ r.percentage }}%</span></td>
+                <td class="text-end"><a href="{{ url_for('student.view_result', attempt_id=r.attempt_id) }}" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-3">Review</a></td>
               </tr>
               {% endfor %}
             </tbody>
@@ -173,22 +221,48 @@
 fetch("{{ url_for('api.student_charts') }}")
   .then(r => r.json())
   .then(d => {
-    const base = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
-    new Chart(document.getElementById('sTrendChart'), {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.06)';
+    const tickColor = isDark ? '#94a3b8' : '#64748b';
+    const base = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0f172a', padding: 10, cornerRadius: 8 } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: tickColor } },
+        y: { grid: { color: gridColor }, ticks: { color: tickColor }, beginAtZero: true, max: 100 }
+      }
+    };
+    const tCtx = document.getElementById('sTrendChart').getContext('2d');
+    const grad = tCtx.createLinearGradient(0, 0, 0, 220);
+    grad.addColorStop(0, 'rgba(37,99,235,0.28)');
+    grad.addColorStop(1, 'rgba(37,99,235,0.0)');
+    new Chart(tCtx, {
       type: 'line',
       data: {
         labels: d.trend.labels.length ? d.trend.labels : ['No Exams'],
-        datasets: [{ data: d.trend.values.length ? d.trend.values : [0], borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.12)', fill: true, tension: 0.35 }]
+        datasets: [{
+          data: d.trend.values.length ? d.trend.values : [0],
+          borderColor: '#2563eb',
+          backgroundColor: grad,
+          borderWidth: 3,
+          pointRadius: 5,
+          pointBackgroundColor: '#fff',
+          pointBorderColor: '#2563eb',
+          pointBorderWidth: 2,
+          fill: true,
+          tension: 0.38
+        }]
       },
-      options: { ...base, scales: { y: { beginAtZero: true, max: 100 } } }
+      options: base
     });
     new Chart(document.getElementById('sTopicChart'), {
       type: 'bar',
       data: {
         labels: d.topics.labels.length ? d.topics.labels : ['No Data'],
-        datasets: [{ data: d.topics.values.length ? d.topics.values : [0], backgroundColor: '#4f46e5', borderRadius: 6 }]
+        datasets: [{ data: d.topics.values.length ? d.topics.values : [0], backgroundColor: '#4f46e5', borderRadius: 8, barPercentage: 0.6 }]
       },
-      options: { ...base, scales: { y: { beginAtZero: true, max: 100 } } }
+      options: base
     });
     new Chart(document.getElementById('sConfChart'), {
       type: 'doughnut',
@@ -196,18 +270,25 @@ fetch("{{ url_for('api.student_charts') }}")
         labels: ['Correct & Confident','Correct & Uncertain','Wrong & Confident','Wrong & Uncertain'],
         datasets: [{
           data: [d.confidence.correct_confident, d.confidence.correct_uncertain, d.confidence.incorrect_confident, d.confidence.incorrect_uncertain],
-          backgroundColor: ['#10b981','#3b82f6','#ef4444','#f59e0b']
+          backgroundColor: ['#10b981','#3b82f6','#ef4444','#f59e0b'],
+          borderWidth: 2,
+          borderColor: isDark ? '#111827' : '#ffffff'
         }]
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } } }
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '62%',
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, color: tickColor } } }
+      }
     });
     new Chart(document.getElementById('sDiffChart'), {
       type: 'bar',
       data: {
         labels: d.difficulty.labels,
-        datasets: [{ data: d.difficulty.values, backgroundColor: ['#10b981','#f59e0b','#ef4444'], borderRadius: 8 }]
+        datasets: [{ data: d.difficulty.values, backgroundColor: ['#10b981','#f59e0b','#ef4444'], borderRadius: 10, barPercentage: 0.55 }]
       },
-      options: { ...base, scales: { y: { beginAtZero: true, max: 100 } } }
+      options: base
     });
   });
 </script>

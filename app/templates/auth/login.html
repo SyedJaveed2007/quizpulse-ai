@@ -1,49 +1,91 @@
 {% extends "base.html" %}
 {% block title %}Sign In{% endblock %}
 {% block body %}
-<div class="min-vh-100 d-flex align-items-center" style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 60%,#312e81 100%);">
-  <div class="container py-5">
-    <div class="row justify-content-center">
-      <div class="col-md-6 col-lg-5">
-        <div class="text-center mb-4">
-          <a href="{{ url_for('main.index') }}" class="text-decoration-none text-white d-inline-flex align-items-center gap-2 fs-4 fw-bold">
-            <span class="qp-logo-mark"><i class="bi bi-activity"></i></span> QuizPulse AI
-          </a>
-          <p class="text-light opacity-75 small mt-2 mb-0">{{ app_tagline }}</p>
+<div class="qp-auth-wrap row g-0">
+  <!-- Left Showcase Panel -->
+  <div class="col-lg-6 d-none d-lg-flex flex-column justify-content-between p-5 qp-auth-side">
+    <div class="qp-hero-grid"></div>
+    <div class="qp-orb qp-orb-1"></div>
+    <div class="qp-orb qp-orb-2"></div>
+
+    <div class="position-relative">
+      <a href="{{ url_for('main.index') }}" class="text-decoration-none text-white d-inline-flex align-items-center gap-2 fs-4 fw-bold">
+        <span class="qp-logo-mark"><i class="bi bi-activity"></i></span>
+        <span class="fw-display">QuizPulse AI</span>
+      </a>
+    </div>
+
+    <div class="position-relative my-auto py-4" style="max-width:460px;">
+      <div class="qp-brand-badge mb-3"><span class="qp-live-dot"></span> Intelligent Assessment Workspace</div>
+      <h2 class="display-5 fw-bold text-white mb-3">Understand <span class="qp-text-gradient">how</span> students learn, not just what they score.</h2>
+      <div class="d-flex flex-column gap-3 mt-4">
+        <div class="d-flex align-items-center gap-3">
+          <div class="qp-icon-box" style="background:rgba(59,130,246,0.18);color:#93c5fd;width:40px;height:40px;"><i class="bi bi-sliders"></i></div>
+          <div class="small" style="color:#cbd5e1;">Adaptive difficulty engine with full decision audit trail</div>
         </div>
-        <div class="card border-0 rounded-4 shadow-lg p-4 p-md-5 bg-white">
-          <h4 class="fw-bold mb-1">Welcome Back</h4>
-          <p class="text-muted small mb-4">Sign in with your student, faculty, or super admin account.</p>
+        <div class="d-flex align-items-center gap-3">
+          <div class="qp-icon-box" style="background:rgba(16,185,129,0.18);color:#6ee7b7;width:40px;height:40px;"><i class="bi bi-diagram-3"></i></div>
+          <div class="small" style="color:#cbd5e1;">Interactive NetworkX prerequisite knowledge graphs</div>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+          <div class="qp-icon-box" style="background:rgba(245,158,11,0.18);color:#fcd34d;width:40px;height:40px;"><i class="bi bi-lightning-charge"></i></div>
+          <div class="small" style="color:#cbd5e1;">Real-time Socket.IO multiplayer quiz battles</div>
+        </div>
+      </div>
+    </div>
 
-          {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-              {% for cat, msg in messages %}
-                <div class="alert alert-{{ cat }} py-2 small">{{ msg }}</div>
-              {% endfor %}
-            {% endif %}
-          {% endwith %}
+    <div class="position-relative small" style="color:#64748b;">
+      {{ app_tagline }}
+    </div>
+  </div>
 
-          <form method="post">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="mb-3">
-              <label class="form-label small fw-semibold">Email Address</label>
+  <!-- Right Form Panel -->
+  <div class="col-lg-6 d-flex align-items-center justify-content-center p-4 p-md-5">
+    <div style="width:100%;max-width:440px;">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <a href="{{ url_for('main.index') }}" class="text-decoration-none small fw-semibold text-muted"><i class="bi bi-arrow-left me-1"></i>Back to Home</a>
+        <button type="button" class="btn btn-sm btn-light border" onclick="toggleQpTheme()" title="Toggle theme"><i data-theme-icon class="bi bi-moon-stars-fill"></i></button>
+      </div>
+
+      <div class="qp-card p-4 p-md-5">
+        <h3 class="fw-bold mb-1">Welcome back</h3>
+        <p class="text-muted small mb-4">Sign in with your student, faculty, or super admin account.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for cat, msg in messages %}
+              <div class="alert alert-{{ cat }} py-2 small border-0">{{ msg }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Email Address</label>
+            <div class="input-group">
+              <span class="input-group-text bg-transparent"><i class="bi bi-envelope text-muted"></i></span>
               <input type="email" name="email" value="{{ email or '' }}" class="form-control form-control-lg" placeholder="you@university.edu" required>
             </div>
-            <div class="mb-3">
-              <label class="form-label small fw-semibold">Password</label>
-              <input type="password" name="password" class="form-control form-control-lg" placeholder="Enter password" required>
-            </div>
-            <div class="form-check mb-4">
-              <input class="form-check-input" type="checkbox" name="remember" id="remMe">
-              <label class="form-check-label small text-muted" for="remMe">Keep me signed in</label>
-            </div>
-            <button type="submit" class="btn btn-primary btn-lg w-100">Sign In</button>
-          </form>
-
-          <hr class="my-4">
-          <div class="text-center small text-muted">
-            New student? <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create an account</a>
           </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Password</label>
+            <div class="input-group">
+              <span class="input-group-text bg-transparent"><i class="bi bi-lock text-muted"></i></span>
+              <input type="password" id="loginPw" name="password" class="form-control form-control-lg" placeholder="Enter password" required>
+              <button class="btn btn-outline-secondary" type="button" data-toggle-pw="loginPw"><i class="bi bi-eye"></i></button>
+            </div>
+          </div>
+          <div class="form-check mb-4">
+            <input class="form-check-input" type="checkbox" name="remember" id="remMe">
+            <label class="form-check-label small text-muted" for="remMe">Keep me signed in</label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg w-100 rounded-pill">Sign In <i class="bi bi-arrow-right ms-1"></i></button>
+        </form>
+
+        <hr class="my-4">
+        <div class="text-center small text-muted">
+          New student? <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create an account</a>
         </div>
       </div>
     </div>
